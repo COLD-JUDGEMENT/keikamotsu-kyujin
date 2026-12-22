@@ -25,7 +25,8 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-2：新課金ルール（第3段階）。申込時課金を廃止し承認後に決済リンク発行、枠の申込時確保と解放条件への同意チェック追加、企業マイページ新設、未払い・掲載開始日前の非表示
 // v2026.12.22-3：モックアップのデザイン反映（第4段階）。黒×ガラス×静かな光、有料枠は小さなPRのみ、カード比較項目の標準表示、検索・フィルター、企業向けご案内・特商法雛形・404/ゼロ件表示
 // v2026.12.22-4：計測実装（第5段階）。一覧表示・詳細閲覧・電話/メールクリックを api/track-event へ送信（同一セッション短時間の重複は抑制）。月次報告書の土台
-const APP_VERSION = 'v2026.12.22-4'
+// v2026.12.22-5：モックアップ寄せデザイン作り直し（第6段階）。ヒーロー＋検索中心の骨組み、47都道府県タイルマップ（件数で光る・沖縄別枠）、余白とガラス質感の統一。機能・計測・課金ロジックは無変更
+const APP_VERSION = 'v2026.12.22-5'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
@@ -512,6 +513,27 @@ const regionColors = {
   chubu: "#463a5c", kinki: "#5c3636", chushikoku: "#2a5250", kyushu: "#4d5527"
 }
 
+// ===== 47都道府県タイルマップ配置（[列, 行]。沖縄は左上の別枠） =====
+const TILE_POS = {
+  okinawa: [0, 0],
+  hokkaido: [11, 0],
+  aomori: [10, 1],
+  akita: [9, 2], iwate: [10, 2],
+  yamagata: [9, 3], miyagi: [10, 3],
+  ishikawa: [6, 4], toyama: [7, 4], niigata: [8, 4], fukushima: [10, 4],
+  fukui: [5, 5], nagano: [8, 5], gunma: [9, 5], tochigi: [10, 5], ibaraki: [11, 5],
+  hyogo: [4, 6], kyoto: [5, 6], shiga: [6, 6], gifu: [7, 6], yamanashi: [9, 6], saitama: [10, 6], chiba: [11, 6],
+  yamaguchi: [1, 7], hiroshima: [2, 7], okayama: [3, 7], osaka: [5, 7], nara: [6, 7], aichi: [7, 7], shizuoka: [8, 7], kanagawa: [9, 7], tokyo: [10, 7],
+  saga: [0, 8], fukuoka: [1, 8], ehime: [2, 8], kagawa: [3, 8], tokushima: [4, 8], wakayama: [5, 8], mie: [7, 8],
+  nagasaki: [0, 9], oita: [1, 9], kochi: [3, 9],
+  kumamoto: [0, 10], miyazaki: [1, 10],
+  kagoshima: [0, 11],
+  shimane: [2, 6], tottori: [3, 6],
+}
+const TILE_COLS = 12
+const TILE_ROWS = 12
+const shortPrefName = (name) => name === '北海道' ? '北海道' : name.replace(/[都府県]$/, '')
+
 // ===== スタイル =====
 const styles = `
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -725,6 +747,71 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-payment-banner-success { background: rgba(74,222,128,.12); color: #86efac; }
 .kk-payment-banner-cancelled { background: rgba(251,146,60,.12); color: #fdba74; }
 .kk-payment-banner-close { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: none; background: none; font-size: 16px; cursor: pointer; color: inherit; }
+
+/* ===== 第6段階: モックアップ寄せ（ヒーロー中心・タイルマップ・余白と光） ===== */
+.kk-app { max-width: 1180px; background: radial-gradient(900px 420px at 50% -60px, rgba(56,189,248,.14), transparent 65%), radial-gradient(700px 500px at 100% 30%, rgba(56,189,248,.05), transparent 60%), #05080e; }
+.kk-nav { border-bottom: 1px solid rgba(125,211,252,.10); padding: 14px 24px; }
+.kk-hero { text-align: center; padding: 72px 24px 44px; position: relative; }
+.kk-hero::after { content: ''; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(560px, 80%); height: 1px; background: linear-gradient(90deg, transparent, rgba(125,211,252,.55), transparent); }
+.kk-hero-compact { padding: 30px 24px 24px; }
+.kk-hero .kk-site-name { font-size: 46px; letter-spacing: 8px; font-weight: 700; }
+.kk-hero-compact .kk-site-name { font-size: 26px; letter-spacing: 4px; }
+.kk-hero .kk-site-sub { font-size: 13px; letter-spacing: 3px; margin-top: 14px; color: #a8bdd6; }
+.kk-hero-search { max-width: 640px; margin: 34px auto 0; }
+.kk-hero-compact .kk-hero-search { margin-top: 18px; }
+.kk-hero-search .kk-search-input { border-radius: 999px; padding: 14px 22px; background: rgba(255,255,255,.045); backdrop-filter: blur(8px); }
+.kk-hero-search .kk-btn-search { border-radius: 999px; padding: 14px 30px; }
+.kk-hero-note { margin-top: 16px; font-size: 11px; letter-spacing: 2px; color: #6d84a0; }
+.kk-carryflow-bar { border-bottom: none; padding: 10px 12px 2px; font-size: 11px; opacity: .75; }
+.kk-premium-ad { margin: 28px 24px 6px; padding: 26px 20px 20px; border-radius: 20px; backdrop-filter: blur(10px); }
+.kk-premium-company { font-size: 26px; letter-spacing: 2px; }
+.kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 40px 24px; border-bottom: 1px solid rgba(125,211,252,.08); }
+.kk-section-title { font-size: 18px; letter-spacing: 3px; margin-bottom: 22px; }
+.kk-section-title::before { content: ''; width: 26px; height: 1px; background: linear-gradient(90deg, rgba(125,211,252,.9), transparent); flex: 0 0 auto; }
+.kk-tilemap-wrap { max-width: 760px; margin: 0 auto 26px; padding: 26px 22px 18px; border: 1px solid rgba(125,211,252,.14); border-radius: 22px; background: linear-gradient(160deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); backdrop-filter: blur(10px); }
+.kk-tilemap { display: grid; gap: 5px; }
+.kk-tile { aspect-ratio: 1; border-radius: 9px; border: 1px solid rgba(148,163,184,.16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; min-width: 0; transition: transform .12s, border-color .12s, box-shadow .12s; padding: 2px 0; }
+.kk-tile:hover { transform: translateY(-2px); border-color: rgba(165,227,255,.85); }
+.kk-tile-name { font-size: 11px; font-weight: 600; color: #d7e5f4; line-height: 1.15; white-space: nowrap; }
+.kk-tile-count { font-size: 10px; font-weight: 700; color: #a5e3ff; line-height: 1.1; }
+.kk-tile-zero .kk-tile-name { color: #71869f; }
+.kk-tile-zero .kk-tile-count { color: #4b5d75; font-weight: 400; }
+.kk-tile-selected { border-color: rgba(165,227,255,.95) !important; box-shadow: 0 0 0 1px rgba(125,211,252,.6), 0 0 16px rgba(56,189,248,.35); }
+.kk-tile-okinawa { border-style: dashed; border-color: rgba(148,163,184,.45); }
+.kk-tilemap-caption { margin-top: 14px; font-size: 11px; letter-spacing: 1px; color: #71869f; text-align: center; }
+.kk-region-list { max-width: 760px; margin: 0 auto 12px; gap: 8px; }
+.kk-region-item { border-radius: 999px; padding: 9px 16px; background: rgba(255,255,255,.025); }
+.kk-pref-panel { max-width: 760px; margin: 10px auto 0; border-radius: 18px; padding: 18px; }
+.kk-job-grid { gap: 16px; }
+.kk-jc { border-radius: 20px; padding: 22px; gap: 12px; background: linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,.015)); backdrop-filter: blur(8px); }
+.kk-jc-title { font-size: 17px; letter-spacing: .5px; }
+.kk-jc-area { color: #8fb8cc; letter-spacing: 1px; }
+.kk-jc-cells { gap: 0; border-top: 1px solid rgba(125,211,252,.14); border-bottom: 1px solid rgba(125,211,252,.14); padding: 10px 0; }
+.kk-jc-cell { background: none; border: none; border-radius: 0; padding: 4px 10px 4px 0; }
+.kk-jc-cell-label { letter-spacing: 1px; }
+.kk-jc-cell-main .kk-jc-cell-value { font-size: 17px; color: #a5e3ff; text-shadow: 0 0 12px rgba(56,189,248,.35); }
+.kk-jc-tag { background: none; border-color: rgba(125,211,252,.22); color: #9db4cc; }
+.kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { margin: 24px; padding: 30px 28px; border-radius: 20px; backdrop-filter: blur(8px); }
+.kk-jobdetail-title { font-size: 24px; letter-spacing: 1px; }
+.kk-summary-grid { gap: 0; border-top: 1px solid rgba(125,211,252,.14); border-bottom: 1px solid rgba(125,211,252,.14); padding: 12px 0; }
+.kk-form-group input, .kk-form-group select, .kk-form-group textarea { border-radius: 12px; padding: 12px 14px; }
+.kk-postform { gap: 18px; }
+.kk-admin-card { border-radius: 16px; padding: 18px; }
+.kk-footer { padding: 36px 16px 44px; }
+@media (max-width: 600px) {
+  .kk-hero { padding: 44px 16px 32px; }
+  .kk-hero .kk-site-name { font-size: 27px; letter-spacing: 3px; }
+  .kk-hero .kk-site-sub { letter-spacing: 1px; }
+  .kk-premium-ad { margin: 20px 14px 4px; padding: 20px 14px 16px; }
+  .kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 30px 14px; }
+  .kk-tilemap-wrap { padding: 16px 10px 12px; border-radius: 16px; }
+  .kk-tilemap { gap: 3px; }
+  .kk-tile { border-radius: 6px; }
+  .kk-tile-name { font-size: 8px; }
+  .kk-tile-count { font-size: 8px; }
+  .kk-jc { padding: 18px; }
+  .kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { margin: 14px; padding: 22px 16px; }
+}
 `
 
 // ===== 都道府県ID → {地方, 都道府県} 逆引きテーブル =====
@@ -1017,11 +1104,11 @@ function JobCard({ job, onOpen }) {
         </div>
         {job.plan !== 'free' && <span className="kk-pr">PR</span>}
       </div>
-      <div className="kk-jc-area">📍 {formatListingArea(job) || '未記載'}</div>
+      <div className="kk-jc-area">{formatListingArea(job) || '未記載'}</div>
       {cells.length > 0 && (
         <div className="kk-jc-cells">
-          {cells.map(c => (
-            <div key={c.label} className="kk-jc-cell">
+          {cells.map((c, i) => (
+            <div key={c.label} className={`kk-jc-cell ${i === 0 ? 'kk-jc-cell-main' : ''}`}>
               <div className="kk-jc-cell-label">{c.label}</div>
               <div className="kk-jc-cell-value">{c.value}</div>
             </div>
@@ -1926,18 +2013,33 @@ export default function App() {
       <style>{styles}</style>
       <div className="kk-app">
 
-        {/* ① サイト名 */}
-        <header className="kk-header">
-          <h1 className="kk-site-name">軽貨物求人.com</h1>
-          <p className="kk-site-sub">全国の軽貨物案件をエリアから探せる専門サイト</p>
-        </header>
+        {/* ① ナビ（細く） */}
+        <nav className="kk-nav">
+          <div className="kk-nav-links">
+            <a href="#area" onClick={(e)=>{e.preventDefault(); scrollToSection('area')}}>エリアから探す</a>
+            <a href="#jobs" onClick={(e)=>{e.preventDefault(); scrollToSection('jobs')}}>新着案件</a>
+            <a href="#guide" onClick={(e)=>{e.preventDefault(); openGuide()}}>掲載のご案内</a>
+          </div>
+          <button className="kk-btn-post" onClick={()=>openPostForm()}>案件を掲載する</button>
+        </nav>
 
-        {/* ② CarryFlow */}
-        <div className="kk-carryflow-bar">
-          <span className="kk-tag kk-tag-premium">CarryFlow</span>
-          <span className="kk-carryflow-text"> 軽貨物ドライバー専用アプリ　無料ダウンロード</span>
-          <span className="kk-qr">▣ QR</span>
-        </div>
+        {/* ② ヒーロー（サイト名・キャッチ・検索を中心に。ホーム以外はコンパクト） */}
+        <header className={`kk-hero ${view !== 'home' ? 'kk-hero-compact' : ''}`}>
+          <h1 className="kk-site-name">軽貨物求人.com</h1>
+          <p className="kk-site-sub">全国の軽貨物案件を、エリアの光から探す</p>
+          <div className="kk-search-box kk-hero-search">
+            <input
+              type="text"
+              placeholder="都道府県・エリア・キーワードで検索..."
+              value={searchText}
+              onChange={e => setSearchText(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') handleSearch() }}
+              className="kk-search-input"
+            />
+            <button className="kk-btn-search" onClick={handleSearch}>検索</button>
+          </div>
+          {view === 'home' && <p className="kk-hero-note">単価・日当保証・支払条件・車両条件を、カードの上部で比べられます</p>}
+        </header>
 
         {/* ③ プレミアム広告（トップ特別広告プランの実掲載を表示。掲載が無い場合は非表示） */}
         {(() => {
@@ -1949,38 +2051,20 @@ export default function App() {
               <div className="kk-premium-company">{premiumJob.companyName}</div>
               {premiumJob.jobTitle && <div className="kk-premium-jobtitle">{premiumJob.jobTitle}</div>}
               <div className="kk-premium-highlights">
-                <span className="kk-premium-chip">📍 {formatListingArea(premiumJob) || getAreaLabel(premiumJob)}</span>
-                {premiumJob.payRate && <span className="kk-premium-chip kk-premium-chip-pay">💰 {premiumJob.payRate}</span>}
+                <span className="kk-premium-chip">{formatListingArea(premiumJob) || getAreaLabel(premiumJob)}</span>
+                {premiumJob.payRate && <span className="kk-premium-chip kk-premium-chip-pay">{premiumJob.payRate}</span>}
                 {premiumJob.dailyGuarantee && <span className="kk-premium-chip">日当保証 {premiumJob.dailyGuarantee}</span>}
               </div>
-              <div className="kk-premium-desc">▶ 詳しく見る</div>
+              <div className="kk-premium-desc">詳しく見る</div>
             </div>
           )
         })()}
 
-        {/* ④ ナビ */}
-        <nav className="kk-nav">
-          <div className="kk-nav-links">
-            <a href="#area" onClick={(e)=>{e.preventDefault(); scrollToSection('area')}}>エリアから探す</a>
-            <a href="#jobs" onClick={(e)=>{e.preventDefault(); scrollToSection('jobs')}}>新着案件</a>
-            <a href="#guide" onClick={(e)=>{e.preventDefault(); openGuide()}}>掲載のご案内</a>
-          </div>
-          <button className="kk-btn-post" onClick={()=>openPostForm()}>案件を掲載する</button>
-        </nav>
-
-        {/* ⑤ 検索 */}
-        <div className="kk-search-section">
-          <div className="kk-search-box">
-            <input
-              type="text"
-              placeholder="都道府県・エリア・キーワードで検索..."
-              value={searchText}
-              onChange={e => setSearchText(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') handleSearch() }}
-              className="kk-search-input"
-            />
-            <button className="kk-btn-search" onClick={handleSearch}>検索</button>
-          </div>
+        {/* ④ CarryFlow（主張を弱めた小さい案内） */}
+        <div className="kk-carryflow-bar">
+          <span className="kk-tag kk-tag-premium">CarryFlow</span>
+          <span className="kk-carryflow-text"> 軽貨物ドライバー専用アプリ　無料ダウンロード</span>
+          <span className="kk-qr">▣ QR</span>
         </div>
 
         {/* 決済結果バナー */}
@@ -2004,34 +2088,47 @@ export default function App() {
             <span className="kk-total-count">全国　求人案件 {publicListings.length.toLocaleString()}件</span>
           </div>
 
-          {/* 地図（実座標ベースの都道府県ポリゴン） */}
-          <div className="kk-map-wrap">
-            <svg viewBox={MAP_VIEWBOX} className="kk-map-svg">
-              {prefecturePaths.map(p => {
-                const isSelectedRegion = selectedRegion?.id === p.regionId
-                const isSelectedPref = selectedPref?.id === p.id
-                return (
-                  <path
-                    key={p.id}
-                    d={p.d}
-                    fill={regionColors[p.regionId]}
-                    fillOpacity={isSelectedRegion ? 1 : 0.5}
-                    stroke={isSelectedPref ? '#7dd3fc' : (p.id === 'okinawa' ? '#5d718c' : 'rgba(148,163,184,.35)')}
-                    strokeWidth={isSelectedPref ? 2.2 : (p.id === 'okinawa' ? 1.5 : 0.6)}
-                    className="kk-map-pref"
-                    onClick={() => handleMapPrefClick(p.id)}
-                  >
-                    <title>{p.name}</title>
-                  </path>
-                )
-              })}
-              {/* 沖縄の別枠表示 */}
-              <rect
-                x={OKI_BOX.x} y={OKI_BOX.y} width={OKI_BOX.w} height={OKI_BOX.h}
-                fill="none" stroke="rgba(148,163,184,.5)" strokeDasharray="3,3" strokeWidth="1"
-              />
-              <text x={OKI_BOX.x + 4} y={OKI_BOX.y - 6} className="kk-map-label" fontSize="10">沖縄県</text>
-            </svg>
+          {/* 地図（47都道府県タイルマップ。件数が多いほど光が強くなる。沖縄は左上の別枠） */}
+          <div className="kk-tilemap-wrap">
+            <div className="kk-tilemap" style={{ gridTemplateColumns: `repeat(${TILE_COLS}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${TILE_ROWS}, auto)` }}>
+              {(() => {
+                const counts = {}
+                let maxCount = 0
+                regions.forEach(r => r.prefectures.forEach(p => {
+                  const c = publicListings.filter(j => listingInPref(j, p.id)).length
+                  counts[p.id] = c
+                  if (c > maxCount) maxCount = c
+                }))
+                return regions.flatMap(r => r.prefectures.map(p => {
+                  const [col, row] = TILE_POS[p.id] || [0, 0]
+                  const count = counts[p.id] || 0
+                  const ratio = maxCount > 0 ? count / maxCount : 0
+                  const isSelected = selectedPref?.id === p.id
+                  const inSelectedRegion = selectedRegion?.id === r.id
+                  return (
+                    <div
+                      key={p.id}
+                      className={`kk-tile ${count === 0 ? 'kk-tile-zero' : ''} ${isSelected ? 'kk-tile-selected' : ''} ${p.id === 'okinawa' ? 'kk-tile-okinawa' : ''}`}
+                      style={{
+                        gridColumn: col + 1,
+                        gridRow: row + 1,
+                        background: count > 0
+                          ? `linear-gradient(160deg, rgba(56,189,248,${0.10 + ratio * 0.38}), rgba(56,189,248,${0.04 + ratio * 0.18}))`
+                          : 'rgba(255,255,255,.02)',
+                        boxShadow: count > 0 ? `0 0 ${6 + ratio * 16}px rgba(56,189,248,${0.10 + ratio * 0.28})` : 'none',
+                        opacity: selectedRegion && !inSelectedRegion ? 0.45 : 1,
+                      }}
+                      title={`${p.name} ${count}件`}
+                      onClick={() => handleMapPrefClick(p.id)}
+                    >
+                      <span className="kk-tile-name">{shortPrefName(p.name)}</span>
+                      <span className="kk-tile-count">{count}</span>
+                    </div>
+                  )
+                }))
+              })()}
+            </div>
+            <p className="kk-tilemap-caption">タイルの数字は掲載件数。件数が多いエリアほど、光が強くなります（沖縄は左上の別枠）</p>
           </div>
 
           {/* 地方リスト */}
