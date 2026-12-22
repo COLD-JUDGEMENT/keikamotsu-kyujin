@@ -7,6 +7,7 @@ import {
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
 } from 'firebase/auth'
+import { HERO_IMAGE } from './hero-image.js'
 
 // reCAPTCHA v3のサイトキー（公開値。シークレットキーはサーバー側のみで使用）
 const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
@@ -28,7 +29,9 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-5：モックアップ寄せデザイン作り直し（第6段階）。ヒーロー＋検索中心の骨組み、47都道府県タイルマップ（件数で光る・沖縄別枠）、余白とガラス質感の統一。機能・計測・課金ロジックは無変更
 // v2026.12.22-6：第6段階修正。タイルマップを14列×9行の横長・コンパクト配置に作り直し（列島の形が読める・左上の空白解消）、ヒーローの空白を詰め、カード金額をカンマ＋円表記に整形、比較項目の強調は単価のみに統一
 // v2026.12.22-7：第7段階。トップ画面をモックアップのヒーローに合わせて作り直し（ロゴ＋メニューのナビ、大きな見出し、夜の高速と軽バンの背景、キーワード＋全国セレクタ＋検索するボタン、統計行、PRトップ特別広告は金色の縁）
-const APP_VERSION = 'v2026.12.22-7'
+// v2026.12.22-8：第8段階。ヒーロー背景をCSS/SVG描画から写真風画像（public/hero.webp、夜の高速を走る白い軽バン）に差し替え。左側に暗いグラデーションを重ねて文字の可読性を確保。ホーム以外は画像を弱める
+// v2026.12.22-9：第9段階。ヒーロー画像を1600px・品質78に再圧縮し、hero-image.js にbase64データURIとして埋め込み（スナップショットpushがバイナリ不可のため）。public/hero.webp とpreloadを撤去
+const APP_VERSION = 'v2026.12.22-9'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
@@ -823,34 +826,17 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-btn-post:hover { box-shadow: 0 4px 24px rgba(37,99,235,.55); }
 .kk-btn-post-outline { background: rgba(255,255,255,.03); color: #a5e3ff; border: 1px solid rgba(125,211,252,.45); box-shadow: none; }
 
-.kk-hero { text-align: left; padding: 64px 56px 44px; overflow: hidden; isolation: isolate; background: linear-gradient(180deg, #020610 0%, #04101f 55%, #030a16 100%); border-bottom: 1px solid rgba(125,211,252,.12); }
-.kk-hero::after { display: none; }
-.kk-hero-compact { padding: 40px 56px 34px; }
-.kk-hero-scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.kk-hero-scene::before { content: ''; position: absolute; inset: 0; background:
-  radial-gradient(1.5px 1.5px at 12% 18%, rgba(186,230,253,.9), transparent 60%),
-  radial-gradient(1px 1px at 28% 9%, rgba(186,230,253,.7), transparent 60%),
-  radial-gradient(1.5px 1.5px at 44% 22%, rgba(186,230,253,.55), transparent 60%),
-  radial-gradient(1px 1px at 58% 12%, rgba(186,230,253,.8), transparent 60%),
-  radial-gradient(2px 2px at 71% 20%, rgba(186,230,253,.65), transparent 60%),
-  radial-gradient(1px 1px at 83% 8%, rgba(186,230,253,.9), transparent 60%),
-  radial-gradient(1.5px 1.5px at 92% 26%, rgba(186,230,253,.6), transparent 60%),
-  radial-gradient(1px 1px at 36% 34%, rgba(186,230,253,.45), transparent 60%),
-  radial-gradient(1px 1px at 64% 38%, rgba(186,230,253,.4), transparent 60%),
-  radial-gradient(1.5px 1.5px at 6% 42%, rgba(186,230,253,.5), transparent 60%),
-  radial-gradient(520px 300px at 88% 78%, rgba(56,189,248,.20), transparent 65%),
-  radial-gradient(700px 380px at 12% 0%, rgba(14,116,144,.16), transparent 60%); }
-.kk-hero-scene::after { content: ''; position: absolute; left: -10%; right: -10%; bottom: -6%; height: 34%; clip-path: polygon(38% 0, 100% 22%, 100% 100%, 0 100%, 0 78%);
+.kk-hero { text-align: left; padding: 64px 56px 44px; overflow: hidden; isolation: isolate; border-bottom: 1px solid rgba(125,211,252,.12);
   background:
-  repeating-linear-gradient(178deg, transparent 0 26px, rgba(125,211,252,.10) 26px 27px, transparent 27px 54px),
-  linear-gradient(100deg, transparent 30%, rgba(56,189,248,.16) 62%, rgba(186,230,253,.30) 82%, rgba(56,189,248,.10) 100%),
-  linear-gradient(180deg, rgba(15,35,58,.25), rgba(2,8,18,.92) 78%); }
-.kk-hero-trails { position: absolute; inset: 0; background:
-  linear-gradient(168deg, transparent 62%, rgba(34,211,238,.20) 63%, transparent 64.5%),
-  linear-gradient(172deg, transparent 72%, rgba(125,211,252,.26) 73%, transparent 74.5%),
-  linear-gradient(176deg, transparent 82%, rgba(186,230,253,.30) 83%, transparent 84.5%),
-  linear-gradient(160deg, transparent 48%, rgba(56,189,248,.10) 49%, transparent 50%); }
-.kk-hero-van { position: absolute; right: 3%; bottom: 9%; width: min(330px, 36%); z-index: 1; pointer-events: none; filter: drop-shadow(0 18px 28px rgba(0,0,0,.65)) drop-shadow(0 0 22px rgba(56,189,248,.22)); }
+    linear-gradient(90deg, rgba(2,6,16,.93) 0%, rgba(2,6,16,.80) 36%, rgba(2,6,16,.38) 60%, rgba(2,6,16,.10) 100%),
+    linear-gradient(180deg, rgba(2,6,16,.38) 0%, rgba(2,6,16,0) 42%, rgba(2,10,22,.58) 100%),
+    url("${HERO_IMAGE}") right 60% / cover no-repeat #020610; }
+.kk-hero::after { display: none; }
+.kk-hero-compact { padding: 40px 56px 34px;
+  background:
+    linear-gradient(90deg, rgba(2,6,16,.96) 0%, rgba(2,6,16,.92) 45%, rgba(2,6,16,.78) 100%),
+    linear-gradient(180deg, rgba(2,6,16,.55) 0%, rgba(2,10,22,.72) 100%),
+    url("${HERO_IMAGE}") right 68% / cover no-repeat #020610; }
 .kk-hero-content { position: relative; z-index: 2; max-width: 760px; }
 .kk-hero-label { font-size: 12px; font-weight: 700; letter-spacing: 5px; color: #22d3ee; margin-bottom: 22px; }
 .kk-hero-title { font-size: clamp(34px, 5.2vw, 58px); font-weight: 800; line-height: 1.28; letter-spacing: 1px; color: #f6faff; text-shadow: 0 4px 30px rgba(0,0,0,.55); }
@@ -877,9 +863,8 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-premium-gold .kk-premium-desc { color: #fbbf24; }
 
 @media (max-width: 900px) {
-  .kk-hero { padding: 48px 28px 38px; }
+  .kk-hero { padding: 48px 28px 38px; background-position: 0 0, 0 0, 68% 60%; }
   .kk-hero-compact { padding: 34px 28px 30px; }
-  .kk-hero-van { width: 250px; opacity: .55; }
   .kk-hero-stats { gap: 34px; }
 }
 @media (max-width: 600px) {
@@ -888,11 +873,14 @@ button.kk-chip { font-family: inherit; color: inherit; }
   .kk-nav-links a { white-space: nowrap; font-size: 12.5px; }
   .kk-logo-main { font-size: 17px; }
   .kk-btn-post { padding: 9px 14px; font-size: 12.5px; }
-  .kk-hero { padding: 38px 20px 32px; }
+  .kk-hero { padding: 38px 20px 32px;
+    background:
+      linear-gradient(90deg, rgba(2,6,16,.94) 0%, rgba(2,6,16,.82) 52%, rgba(2,6,16,.45) 100%),
+      linear-gradient(180deg, rgba(2,6,16,.42) 0%, rgba(2,6,16,.10) 45%, rgba(2,10,22,.66) 100%),
+      url("${HERO_IMAGE}") 76% 58% / cover no-repeat #020610; }
   .kk-hero-compact { padding: 28px 20px 26px; }
   .kk-hero-label { font-size: 10px; letter-spacing: 3.5px; margin-bottom: 16px; }
   .kk-hero-desc { font-size: 13.5px; margin-top: 16px; }
-  .kk-hero-van { width: 190px; right: -34px; bottom: 4%; opacity: .32; }
   .kk-hero-search { flex-wrap: wrap; margin-top: 24px; }
   .kk-hero-search .kk-search-input { flex: 1 1 100%; padding: 13px 14px; }
   .kk-search-pref { flex: 1; max-width: none; padding: 12px; }
@@ -2132,36 +2120,8 @@ export default function App() {
           </div>
         </nav>
 
-        {/* ② ヒーロー（モックアップ: 夜の高速と軽バン、大きな見出し、検索バー、統計行） */}
+        {/* ② ヒーロー（モックアップ: 夜の高速を走る軽バンの写真背景、大きな見出し、検索バー、統計行） */}
         <header className={`kk-hero ${view !== 'home' ? 'kk-hero-compact' : ''}`}>
-          <div className="kk-hero-scene" aria-hidden="true"><div className="kk-hero-trails"></div></div>
-          <svg className="kk-hero-van" viewBox="0 0 340 150" aria-hidden="true" focusable="false">
-            <defs>
-              <linearGradient id="kkVanBody" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#f8fafc" />
-                <stop offset="55%" stopColor="#dbe7f3" />
-                <stop offset="100%" stopColor="#93aecd" />
-              </linearGradient>
-              <linearGradient id="kkVanGlass" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#164e63" />
-                <stop offset="100%" stopColor="#0b2536" />
-              </linearGradient>
-            </defs>
-            <ellipse cx="172" cy="138" rx="150" ry="8" fill="rgba(56,189,248,.20)" />
-            <path d="M18 118 L20 44 Q21 30 36 29 L196 26 Q214 26 228 38 L282 66 Q306 74 318 88 Q326 97 325 108 L324 118 Q323 126 314 126 L292 126 A30 30 0 0 0 232 126 L112 126 A30 30 0 0 0 52 126 L28 126 Q18 126 18 118 Z" fill="url(#kkVanBody)" />
-            <path d="M34 44 Q35 38 42 38 L118 37 L118 72 L34 72 Z" fill="url(#kkVanGlass)" opacity=".92" />
-            <path d="M128 37 L190 36 Q202 36 212 44 L238 62 L128 62 Z" fill="url(#kkVanGlass)" opacity=".92" />
-            <path d="M246 66 L284 78 Q298 83 306 92 L246 92 Z" fill="url(#kkVanGlass)" opacity=".85" />
-            <rect x="34" y="80" width="84" height="5" rx="2.5" fill="rgba(14,116,144,.35)" />
-            <rect x="128" y="70" width="4" height="42" rx="2" fill="rgba(100,116,139,.45)" />
-            <path d="M20 104 L324 100 L324 112 L20 116 Z" fill="rgba(56,189,248,.20)" />
-            <ellipse cx="316" cy="102" rx="9" ry="5" fill="#fef9c3" />
-            <ellipse cx="24" cy="104" rx="5" ry="7" fill="#fda4af" />
-            <circle cx="82" cy="126" r="21" fill="#0b1220" />
-            <circle cx="82" cy="126" r="10" fill="#cbd5e1" />
-            <circle cx="262" cy="126" r="21" fill="#0b1220" />
-            <circle cx="262" cy="126" r="10" fill="#cbd5e1" />
-          </svg>
           <div className="kk-hero-content">
             <p className="kk-hero-label">NATIONWIDE / 47 PREFECTURES</p>
             <h1 className="kk-hero-title">全国の軽貨物ドライバー求人を、<br /><span className="kk-hero-title-cyan">地図から探す。</span></h1>
