@@ -31,7 +31,9 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-7：第7段階。トップ画面をモックアップのヒーローに合わせて作り直し（ロゴ＋メニューのナビ、大きな見出し、夜の高速と軽バンの背景、キーワード＋全国セレクタ＋検索するボタン、統計行、PRトップ特別広告は金色の縁）
 // v2026.12.22-8：第8段階。ヒーロー背景をCSS/SVG描画から写真風画像（public/hero.webp、夜の高速を走る白い軽バン）に差し替え。左側に暗いグラデーションを重ねて文字の可読性を確保。ホーム以外は画像を弱める
 // v2026.12.22-9：第9段階。ヒーロー画像を1600px・品質78に再圧縮し、hero-image.js にbase64データURIとして埋め込み（スナップショットpushがバイナリ不可のため）。public/hero.webp とpreloadを撤去
-const APP_VERSION = 'v2026.12.22-9'
+// v2026.12.22-10：第10段階。地図を案2（実形状シルエット・地方色分け、旧SVGパスデータ活用）に置き換え、ホバーで地方ラベルが拡大＋発光。ヒーロー検索バーと軽バン画像の重なりを解消（検索バー幅縮小・背景位置調整）
+// v2026.12.22-11：第10段階微調整。ヒーロー背景の軽バンをさらに右へ寄せ、見出し・説明文・検索バー・統計行と重ならない配置に変更（背景位置を負値にして画像全体を右へずらし、左側グラデーションも調整。モバイルはバンを右半分へ）
+const APP_VERSION = 'v2026.12.22-11'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
@@ -514,25 +516,15 @@ const prefecturePaths = [
 ]
 
 const regionColors = {
-  hokkaido: "#2b4a63", tohoku: "#2c5240", kanto: "#5c4a2a",
-  chubu: "#463a5c", kinki: "#5c3636", chushikoku: "#2a5250", kyushu: "#4d5527"
+  hokkaido: "#2e5f7a", tohoku: "#2f6b4f", kanto: "#8a6a2f",
+  chubu: "#5b4a7a", kinki: "#7a4040", chushikoku: "#2f6b68", kyushu: "#5f6b2f"
+}
+// 地方ラベルの表示位置（SVG座標。ホバーでこの点を中心に文字が拡大する）
+const REGION_LABEL_POS = {
+  hokkaido: [266, 54], tohoku: [224, 148], kanto: [204, 211],
+  chubu: [170, 220], kinki: [124, 240], chushikoku: [84, 250], kyushu: [42, 300]
 }
 
-// ===== 47都道府県タイルマップ配置（[列, 行]。沖縄は左上の別枠） =====
-const TILE_POS = {
-  okinawa: [0, 0], hokkaido: [13, 0],
-  akita: [11, 1], aomori: [12, 1], iwate: [13, 1],
-  ishikawa: [7, 2], toyama: [8, 2], niigata: [9, 2], yamagata: [11, 2], miyagi: [12, 2],
-  fukui: [6, 3], gifu: [8, 3], nagano: [9, 3], gunma: [10, 3], tochigi: [11, 3], fukushima: [12, 3], ibaraki: [13, 3],
-  shimane: [3, 4], tottori: [4, 4], hyogo: [5, 4], kyoto: [6, 4], shiga: [7, 4], yamanashi: [10, 4], saitama: [11, 4], chiba: [13, 4],
-  yamaguchi: [2, 5], hiroshima: [3, 5], okayama: [4, 5], osaka: [6, 5], nara: [7, 5], mie: [8, 5], aichi: [9, 5], shizuoka: [10, 5], kanagawa: [11, 5], tokyo: [12, 5],
-  saga: [0, 6], fukuoka: [1, 6], oita: [2, 6], ehime: [3, 6], kagawa: [4, 6], tokushima: [5, 6], wakayama: [6, 6],
-  nagasaki: [0, 7], kumamoto: [1, 7], miyazaki: [2, 7], kochi: [4, 7],
-  kagoshima: [1, 8],
-}
-const TILE_COLS = 14
-const TILE_ROWS = 9
-const shortPrefName = (name) => name === '北海道' ? '北海道' : name.replace(/[都府県]$/, '')
 
 // ===== スタイル =====
 const styles = `
@@ -768,17 +760,6 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 28px 24px; border-bottom: 1px solid rgba(125,211,252,.08); }
 .kk-section-title { font-size: 18px; letter-spacing: 3px; margin-bottom: 16px; }
 .kk-section-title::before { content: ''; width: 26px; height: 1px; background: linear-gradient(90deg, rgba(125,211,252,.9), transparent); flex: 0 0 auto; }
-.kk-tilemap-wrap { max-width: 940px; margin: 0 auto 20px; padding: 18px 20px 12px; border: 1px solid rgba(125,211,252,.14); border-radius: 22px; background: linear-gradient(160deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); backdrop-filter: blur(10px); }
-.kk-tilemap { display: grid; gap: 4px; }
-.kk-tile { aspect-ratio: 1.28; border-radius: 9px; border: 1px solid rgba(148,163,184,.16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; min-width: 0; transition: transform .12s, border-color .12s, box-shadow .12s; padding: 2px 0; }
-.kk-tile:hover { transform: translateY(-2px); border-color: rgba(165,227,255,.85); }
-.kk-tile-name { font-size: 11px; font-weight: 600; color: #d7e5f4; line-height: 1.15; white-space: nowrap; }
-.kk-tile-count { font-size: 10px; font-weight: 700; color: #a5e3ff; line-height: 1.1; }
-.kk-tile-zero .kk-tile-name { color: #71869f; }
-.kk-tile-zero .kk-tile-count { color: #4b5d75; font-weight: 400; }
-.kk-tile-selected { border-color: rgba(165,227,255,.95) !important; box-shadow: 0 0 0 1px rgba(125,211,252,.6), 0 0 16px rgba(56,189,248,.35); }
-.kk-tile-okinawa { border-style: dashed; border-color: rgba(148,163,184,.45); }
-.kk-tilemap-caption { margin-top: 10px; font-size: 11px; letter-spacing: 1px; color: #71869f; text-align: center; }
 .kk-region-list { max-width: 940px; margin: 0 auto 12px; gap: 8px; }
 .kk-region-item { border-radius: 999px; padding: 9px 16px; background: rgba(255,255,255,.025); }
 .kk-pref-panel { max-width: 940px; margin: 10px auto 0; border-radius: 18px; padding: 18px; }
@@ -804,12 +785,7 @@ button.kk-chip { font-family: inherit; color: inherit; }
   .kk-hero .kk-site-sub { letter-spacing: 1px; }
   .kk-premium-ad { margin: 20px 14px 4px; padding: 20px 14px 16px; }
   .kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 30px 14px; }
-  .kk-tilemap-wrap { padding: 16px 10px 12px; border-radius: 16px; }
-  .kk-tilemap { gap: 3px; }
-  .kk-tile { border-radius: 6px; }
-  .kk-tile-name { font-size: 8px; letter-spacing: -0.5px; }
-  .kk-tile-count { font-size: 8px; }
-  .kk-jc { padding: 18px; }
+            .kk-jc { padding: 18px; }
   .kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { margin: 14px; padding: 22px 16px; }
 }
 
@@ -828,9 +804,9 @@ button.kk-chip { font-family: inherit; color: inherit; }
 
 .kk-hero { text-align: left; padding: 64px 56px 44px; overflow: hidden; isolation: isolate; border-bottom: 1px solid rgba(125,211,252,.12);
   background:
-    linear-gradient(90deg, rgba(2,6,16,.93) 0%, rgba(2,6,16,.80) 36%, rgba(2,6,16,.38) 60%, rgba(2,6,16,.10) 100%),
+    linear-gradient(90deg, rgba(2,6,16,.94) 0%, rgba(2,6,16,.84) 40%, rgba(2,6,16,.34) 64%, rgba(2,6,16,.08) 100%),
     linear-gradient(180deg, rgba(2,6,16,.38) 0%, rgba(2,6,16,0) 42%, rgba(2,10,22,.58) 100%),
-    url("${HERO_IMAGE}") right 60% / cover no-repeat #020610; }
+    url("${HERO_IMAGE}") -42% 58% / 110% auto no-repeat #020610; }
 .kk-hero::after { display: none; }
 .kk-hero-compact { padding: 40px 56px 34px;
   background:
@@ -843,7 +819,7 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-hero-title .kk-hero-title-cyan { color: #22d3ee; text-shadow: 0 0 26px rgba(34,211,238,.45); }
 .kk-hero-compact .kk-hero-title { font-size: clamp(26px, 3.6vw, 38px); }
 .kk-hero-desc { margin-top: 22px; font-size: 15px; line-height: 1.95; color: #c9d9ec; max-width: 640px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
-.kk-hero-search { max-width: 720px; margin: 34px 0 0; gap: 0; background: rgba(6,16,30,.78); border: 1px solid rgba(125,211,252,.35); border-radius: 16px; padding: 8px; backdrop-filter: blur(10px); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.kk-hero-search { max-width: 580px; margin: 34px 0 0; gap: 0; background: rgba(6,16,30,.78); border: 1px solid rgba(125,211,252,.35); border-radius: 16px; padding: 8px; backdrop-filter: blur(10px); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
 .kk-hero-search .kk-search-input { border: none; border-radius: 10px; padding: 15px 18px; background: transparent; backdrop-filter: none; font-size: 14.5px; }
 .kk-hero-search .kk-search-input::placeholder { color: #7e97b3; }
 .kk-hero-search .kk-search-input:focus { box-shadow: none; }
@@ -863,7 +839,7 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-premium-gold .kk-premium-desc { color: #fbbf24; }
 
 @media (max-width: 900px) {
-  .kk-hero { padding: 48px 28px 38px; background-position: 0 0, 0 0, 68% 60%; }
+  .kk-hero { padding: 48px 28px 38px; background-position: 0 0, 0 0, -18% 60%; background-size: auto, auto, 124% auto; }
   .kk-hero-compact { padding: 34px 28px 30px; }
   .kk-hero-stats { gap: 34px; }
 }
@@ -875,9 +851,9 @@ button.kk-chip { font-family: inherit; color: inherit; }
   .kk-btn-post { padding: 9px 14px; font-size: 12.5px; }
   .kk-hero { padding: 38px 20px 32px;
     background:
-      linear-gradient(90deg, rgba(2,6,16,.94) 0%, rgba(2,6,16,.82) 52%, rgba(2,6,16,.45) 100%),
-      linear-gradient(180deg, rgba(2,6,16,.42) 0%, rgba(2,6,16,.10) 45%, rgba(2,10,22,.66) 100%),
-      url("${HERO_IMAGE}") 76% 58% / cover no-repeat #020610; }
+      linear-gradient(90deg, rgba(2,6,16,.95) 0%, rgba(2,6,16,.88) 55%, rgba(2,6,16,.52) 100%),
+      linear-gradient(180deg, rgba(2,6,16,.50) 0%, rgba(2,6,16,.18) 45%, rgba(2,10,22,.72) 100%),
+      url("${HERO_IMAGE}") 60% 62% / cover no-repeat #020610; }
   .kk-hero-compact { padding: 28px 20px 26px; }
   .kk-hero-label { font-size: 10px; letter-spacing: 3.5px; margin-bottom: 16px; }
   .kk-hero-desc { font-size: 13.5px; margin-top: 16px; }
@@ -887,6 +863,22 @@ button.kk-chip { font-family: inherit; color: inherit; }
   .kk-hero-search .kk-btn-search { flex: 1; padding: 13px 10px; }
   .kk-hero-stats { gap: 22px 30px; margin-top: 30px; }
   .kk-hero-stat-num { font-size: 21px; }
+}
+/* ===== 第10段階: 実形状シルエット・地方色分け地図（案2）＋ホバーでラベル拡大 ===== */
+.kk-japanmap-wrap { max-width: 760px; margin: 0 auto 20px; padding: 18px 20px 12px; border: 1px solid rgba(125,211,252,.14); border-radius: 22px; background: linear-gradient(160deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); backdrop-filter: blur(10px); }
+.kk-japanmap { width: 100%; max-width: 540px; display: block; margin: 0 auto; }
+.kk-japanmap-pref { cursor: pointer; stroke: rgba(2,6,16,.6); stroke-width: .6; transition: filter .25s ease, opacity .25s ease, stroke .25s ease, stroke-width .25s ease; }
+.kk-japanmap-pref.is-hover { filter: brightness(1.45) saturate(1.15); stroke: rgba(165,227,255,.85); stroke-width: 1; }
+.kk-japanmap-pref.is-dim { opacity: .32; }
+.kk-japanmap-pref.is-selected { stroke: #7dd3fc; stroke-width: 1.8; filter: brightness(1.5); }
+.kk-japanmap-oki-box { fill: rgba(255,255,255,.015); stroke: rgba(148,163,184,.45); stroke-width: .8; stroke-dasharray: 4 3; }
+.kk-region-label { pointer-events: none; transition: transform .28s cubic-bezier(.2,.8,.3,1.2); }
+.kk-region-label-name { font-size: 11.5px; font-weight: 800; fill: #eef6ff; text-anchor: middle; paint-order: stroke; stroke: rgba(2,6,16,.75); stroke-width: 3px; stroke-linejoin: round; }
+.kk-region-label-count { font-size: 8.5px; font-weight: 700; fill: #a5e3ff; text-anchor: middle; paint-order: stroke; stroke: rgba(2,6,16,.75); stroke-width: 2.5px; stroke-linejoin: round; }
+.kk-region-label.is-hover .kk-region-label-name { fill: #ffffff; }
+.kk-japanmap-caption { margin-top: 10px; font-size: 11px; letter-spacing: 1px; color: #71869f; text-align: center; }
+@media (max-width: 600px) {
+  .kk-japanmap-wrap { padding: 14px 8px 10px; border-radius: 16px; }
 }
 `
 
@@ -1213,6 +1205,7 @@ function JobCard({ job, onOpen }) {
 export default function App() {
   const [selectedRegion, setSelectedRegion] = useState(null)
   const [selectedPref, setSelectedPref] = useState(null)
+  const [hoverRegion, setHoverRegion] = useState(null) // 地図でホバー中の地方ID（ラベル拡大・強調用）
   const [searchText, setSearchText] = useState('')
   const [submittedSearch, setSubmittedSearch] = useState('')
   const [searchPrefId, setSearchPrefId] = useState('') // ヒーロー検索の都道府県セレクタ（''=全国）
@@ -2211,47 +2204,51 @@ export default function App() {
             <span className="kk-total-count">全国　求人案件 {publicListings.length.toLocaleString()}件</span>
           </div>
 
-          {/* 地図（47都道府県タイルマップ。件数が多いほど光が強くなる。沖縄は左上の別枠） */}
-          <div className="kk-tilemap-wrap">
-            <div className="kk-tilemap" style={{ gridTemplateColumns: `repeat(${TILE_COLS}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${TILE_ROWS}, auto)` }}>
-              {(() => {
-                const counts = {}
-                let maxCount = 0
-                regions.forEach(r => r.prefectures.forEach(p => {
-                  const c = publicListings.filter(j => listingInPref(j, p.id)).length
-                  counts[p.id] = c
-                  if (c > maxCount) maxCount = c
-                }))
-                return regions.flatMap(r => r.prefectures.map(p => {
-                  const [col, row] = TILE_POS[p.id] || [0, 0]
-                  const count = counts[p.id] || 0
-                  const ratio = maxCount > 0 ? count / maxCount : 0
-                  const isSelected = selectedPref?.id === p.id
-                  const inSelectedRegion = selectedRegion?.id === r.id
-                  return (
-                    <div
-                      key={p.id}
-                      className={`kk-tile ${count === 0 ? 'kk-tile-zero' : ''} ${isSelected ? 'kk-tile-selected' : ''} ${p.id === 'okinawa' ? 'kk-tile-okinawa' : ''}`}
-                      style={{
-                        gridColumn: col + 1,
-                        gridRow: row + 1,
-                        background: count > 0
-                          ? `linear-gradient(160deg, rgba(56,189,248,${0.10 + ratio * 0.38}), rgba(56,189,248,${0.04 + ratio * 0.18}))`
-                          : 'rgba(255,255,255,.02)',
-                        boxShadow: count > 0 ? `0 0 ${6 + ratio * 16}px rgba(56,189,248,${0.10 + ratio * 0.28})` : 'none',
-                        opacity: selectedRegion && !inSelectedRegion ? 0.45 : 1,
-                      }}
-                      title={`${p.name} ${count}件`}
-                      onClick={() => handleMapPrefClick(p.id)}
-                    >
-                      <span className="kk-tile-name">{shortPrefName(p.name)}</span>
-                      <span className="kk-tile-count">{count}</span>
-                    </div>
-                  )
-                }))
-              })()}
-            </div>
-            <p className="kk-tilemap-caption">タイルの数字は掲載件数。件数が多いエリアほど、光が強くなります（沖縄は左上の別枠）</p>
+          {/* 地図（案2: 実形状シルエット・地方色分け。ホバーで地方ラベルが拡大する。沖縄は左上の別枠） */}
+          <div className="kk-japanmap-wrap">
+            <svg className="kk-japanmap" viewBox={MAP_VIEWBOX} role="img" aria-label="日本地図（地方ごとに色分け）" onMouseLeave={() => setHoverRegion(null)}>
+              <rect className="kk-japanmap-oki-box" x={OKI_BOX.x} y={OKI_BOX.y} width={OKI_BOX.w} height={OKI_BOX.h} rx="6" />
+              {prefecturePaths.map(p => {
+                const isHover = hoverRegion === p.regionId
+                const isDim = (hoverRegion && !isHover) || (selectedRegion && selectedRegion.id !== p.regionId && !isHover)
+                const isSelected = selectedPref?.id === p.id
+                return (
+                  <path
+                    key={p.id}
+                    d={p.d}
+                    fill={regionColors[p.regionId]}
+                    className={`kk-japanmap-pref ${isHover ? 'is-hover' : ''} ${isDim ? 'is-dim' : ''} ${isSelected ? 'is-selected' : ''}`}
+                    onMouseEnter={() => setHoverRegion(p.regionId)}
+                    onClick={() => { setHoverRegion(p.regionId); handleMapPrefClick(p.id) }}
+                  >
+                    <title>{p.name} {publicListings.filter(j => listingInPref(j, p.id)).length}件</title>
+                  </path>
+                )
+              })}
+              {regions.map(region => {
+                const [lx, ly] = REGION_LABEL_POS[region.id]
+                const isHover = hoverRegion === region.id
+                const count = publicListings.filter(j => listingInRegion(j, region.id)).length
+                return (
+                  <g
+                    key={region.id}
+                    className={`kk-region-label ${isHover ? 'is-hover' : ''}`}
+                    style={{
+                      transform: isHover ? 'scale(1.55)' : 'scale(1)',
+                      transformOrigin: `${lx}px ${ly}px`,
+                      transformBox: 'view-box',
+                      filter: isHover ? 'drop-shadow(0 0 6px rgba(56,189,248,.9))' : 'none',
+                      opacity: hoverRegion && !isHover ? 0.55 : 1,
+                    }}
+                  >
+                    <text className="kk-region-label-name" x={lx} y={ly}>{region.name}</text>
+                    <text className="kk-region-label-count" x={lx} y={ly + 11}>{count}件</text>
+                  </g>
+                )
+              })}
+              <text className="kk-region-label-count" x={OKI_BOX.x + OKI_BOX.w - 6} y={OKI_BOX.y + OKI_BOX.h - 6} style={{ textAnchor: 'end' }}>沖縄</text>
+            </svg>
+            <p className="kk-japanmap-caption">地方にカーソルを合わせると名前が大きくなります。都道府県をクリックすると求人一覧へ（沖縄は左上の別枠）</p>
           </div>
 
           {/* 地方リスト */}
