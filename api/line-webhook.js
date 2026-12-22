@@ -5,10 +5,17 @@
 //   LINE_CHANNEL_SECRET       … LINE Developersコンソール「Messaging API設定」の Channel secret
 //   LINE_CHANNEL_ACCESS_TOKEN … 同画面で発行した チャネルアクセストークン
 //   FIREBASE_SERVICE_ACCOUNT_KEY … 既存のFirebase Admin用サービスアカウントキー（stripe-webhook.jsと共通）
+//   STRIPE_SECRET_KEY            … 却下時の解約・返金用（stripe-webhook.jsと共通）
+//   INTERNAL_API_SECRET          … 却下失敗時のLINE通知（notify-line）用
 //
 import crypto from 'crypto'
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import Stripe from 'stripe'
+import { timingSafeEqualStr, isLineOperator } from '../lib/security.js'
+import { rejectListing } from '../lib/reject-listing.js'
+import { approveListing } from '../lib/approve-listing.js'
+import { createLineNotifier } from '../lib/notify-line-client.js'
 
 // Vercelの自動bodyパースを無効化し、署名検証に必要な「生のリクエストボディ」を扱えるようにする
 export const config = {
@@ -31,11 +38,8 @@ function verifySignature(rawBody, signature) {
     .createHmac('sha256', process.env.LINE_CHANNEL_SECRET)
     .update(rawBody)
     .digest('base64')
-  return hash === signature
+  return timingSafeEqualStr(hash, signature)
 }
-
-// 枠の上限（承認済みの申込がこの数を超えないようにする）
-const SLOT_CAPACITY = { premium: 1, area: 5 }
 
 function getDb() {
   if (getApps().length === 0) {
@@ -77,20 +81,19 @@ export default async function handler(req, res) {
   const events = body.events || []
 
   for (const event of events) {
-    // ここでuserIdをログに出す（初回セットアップ時、T2yさんのユーザーIDを特定するため）
     console.log('LINEイベント受信:', JSON.stringify({
       type: event.type,
-      userId: event.source?.userId,
-      messageText: event.message?.text,
       postbackData: event.postback?.data,
     }))
 
-    // メッセージイベント：ユーザーIDが分かるように返信する（セットアップ確認用）
-    if (event.type === 'message' && event.message?.type === 'text') {
-      await replyMessage(event.replyToken, `あなたのユーザーIDです：\n${event.source.userId}`)
-    }
+    // メッセージイベント：返信しない（userId返信の旧仕様は廃止）
 
-    // ボタン（postback）イベント：承認/却下の処理（次のステップで実装）
+    // ボタン（postback）イベント：承認/却下の処理
+    // 運営者本人（LINE_TARGET_USER_ID）以外の操作は受け付けない
+    if (event.type === 'postback' && !isLineOperator(event)) {
+      console.warn('運営者以外からのpostbackを拒否しました')
+      continue
+    }
     if (event.type === 'postback') {
       const params = new URLSearchParams(event.postback.data)
       const action = params.get('action')
@@ -104,36 +107,23 @@ export default async function handler(req, res) {
             const ref = db.collection('listingRequests').doc(listingId)
             let result = 'ok'
             if (newStatus === 'approved') {
-              // 承認は、満枠のため返金済みの申込には行わない（確認と更新を同時に行い、すれ違いを防ぐ）
-              result = await db.runTransaction(async (tx) => {
-                const snap = await tx.get(ref)
-                if (!snap.exists) return 'not_found'
-                const data = snap.data()
-                if (data.paymentStatus === 'oversold_refund_pending') return 'oversold'
-
-                // 枠が埋まっていたら承認しない（トップ広告は全国で1社、エリア枠は各エリア5社まで）
-                const capacity = SLOT_CAPACITY[data.plan]
-                if (capacity) {
-                  let q = db.collection('listingRequests')
-                    .where('status', '==', 'approved')
-                    .where('plan', '==', data.plan)
-                  if (data.plan === 'area') {
-                    q = data.areaId ? q.where('areaId', '==', data.areaId) : q.where('prefId', '==', data.prefId)
-                  }
-                  const approvedSnap = await tx.get(q)
-                  const taken = approvedSnap.docs.filter(d =>
-                    d.id !== listingId &&
-                    d.data().paymentStatus !== 'oversold_refund_pending' &&
-                    (data.plan !== 'area' || data.areaId || !d.data().areaId)
-                  ).length
-                  if (taken >= capacity) return 'full'
-                }
-
-                tx.update(ref, { status: 'approved' })
-                return 'ok'
-              })
+              // 承認は共通処理で行う（掲載開始日・お試し判定・枠チェックを含む）
+              const approveResult = await approveListing({ db, listingId })
+              result = approveResult.ok ? 'ok' : approveResult.action
             } else {
-              await ref.update({ status: newStatus })
+              // 却下はStripeの解約・返金と合わせて共通処理で行う（D-028）。
+              // 失敗時はstatusを変更せず、運営へLINE通知される。
+              const rejectResult = await rejectListing({
+                db,
+                stripe: new Stripe(process.env.STRIPE_SECRET_KEY),
+                listingId,
+                notify: createLineNotifier(req),
+              })
+              result = rejectResult.ok ? 'ok' : 'reject_failed'
+              if (!rejectResult.ok) {
+                await replyMessage(event.replyToken, `却下できませんでした。解約・返金の処理に失敗したため、statusは変更していません。管理画面とStripeを確認してください（ID: ${listingId}）`)
+                continue
+              }
             }
 
             if (result === 'oversold') {

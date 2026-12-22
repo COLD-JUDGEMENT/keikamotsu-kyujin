@@ -14,6 +14,11 @@
 //
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getFirestore, FieldValue } from 'firebase-admin/firestore'
+import { validateListingForm } from '../lib/security.js'
+import {
+  PAID_PLANS, slotKeyFor, isSlotFull, validateConsent,
+  generateMypageToken, hashMypageToken,
+} from '../lib/billing.js'
 
 const RECAPTCHA_SCORE_THRESHOLD = 0.5
 
@@ -63,8 +68,10 @@ export default async function handler(req, res) {
     const body = req.body || {}
     const { recaptchaToken, ...form } = body
 
-    if (!form.companyName || !form.email) {
-      return res.status(400).json({ error: '必要な情報が不足しています' })
+    // plan値・型・文字数のサーバー側検証
+    const formError = validateListingForm(form)
+    if (formError) {
+      return res.status(400).json({ error: formError })
     }
 
     // 掲載エリア：prefIds（関係する都道府県）／wholePrefIds（都道府県全体で掲載）／areaIds（エリア指定）
@@ -85,9 +92,12 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'multi_area_not_allowed' })
     }
 
-    // 同意の確認（D-006・D-014）。利用規約への同意は全プラン必須、有料プランは料金・解約ルールの確認も必須
-    if (form.agreedTerms !== true || (form.plan !== 'free' && form.agreedRules !== true)) {
-      return res.status(400).json({ error: 'consent_required' })
+    // 同意の確認（D-006・D-014）。利用規約への同意は全プラン必須。
+    // 有料プランは重要事項（料金・解約ルール）に加え、枠の確保・解放条件への
+    // チェックも必須。チェックが無ければ申込を受け付けない（2026-12-22確定）。
+    const consentError = validateConsent(form)
+    if (consentError) {
+      return res.status(400).json({ error: consentError })
     }
 
     const { success, score } = await verifyRecaptcha(recaptchaToken)
@@ -97,7 +107,10 @@ export default async function handler(req, res) {
     }
 
     const db = getDb()
-    const docRef = await db.collection('listingRequests').add({
+    const isPaid = PAID_PLANS.includes(form.plan)
+    // 企業マイページ用トークン。平文は申込完了時に1回だけ返し、保存はハッシュのみ。
+    const mypageToken = generateMypageToken()
+    const listingData = {
       companyName: form.companyName,
       companyAddress: form.companyAddress || '',
       contactName: form.contactName || '',
@@ -132,15 +145,50 @@ export default async function handler(req, res) {
       plan: form.plan,
       status: 'pending_review',
       paymentStatus: form.plan === 'free' ? 'not_required' : 'unpaid',
+      // 有料枠は申込時に確保する（満枠なら申込不可）。解放条件は重要事項で同意済み。
+      slotKey: isPaid ? slotKeyFor({ plan: form.plan, areaId: form.areaId || null, prefId: form.prefId || '' }) : null,
+      slotReserved: isPaid,
+      slotReservedAt: isPaid ? FieldValue.serverTimestamp() : null,
+      slotReleasedAt: null,
+      slotReleaseReason: null,
+      mypageTokenHash: hashMypageToken(mypageToken),
       // 同意の記録（D-014）：同意した文言のバージョンと、同意の日時（サーバー時刻）
       termsVersion: form.termsVersion || '',
       agreedTermsAt: FieldValue.serverTimestamp(),
-      rulesVersion: form.plan !== 'free' ? (form.rulesVersion || '') : '',
-      agreedRulesAt: form.plan !== 'free' ? FieldValue.serverTimestamp() : null,
+      rulesVersion: isPaid ? (form.rulesVersion || '') : '',
+      agreedRulesAt: isPaid ? FieldValue.serverTimestamp() : null,
+      // 枠の確保・解放条件への同意記録
+      slotReleaseVersion: isPaid ? (form.slotReleaseVersion || form.rulesVersion || '') : '',
+      agreedSlotReleaseAt: isPaid ? FieldValue.serverTimestamp() : null,
       createdAt: FieldValue.serverTimestamp(),
-    })
+    }
 
-    return res.status(200).json({ listingId: docRef.id })
+    const docRef = db.collection('listingRequests').doc()
+    if (isPaid) {
+      // 枠の空き確認と申込作成をトランザクションで行い、同時申込でも上限を超えない
+      const result = await db.runTransaction(async (tx) => {
+        const samePlanSnap = await tx.get(
+          db.collection('listingRequests').where('plan', '==', form.plan)
+        )
+        const samePlan = samePlanSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+        const target = { id: docRef.id, plan: form.plan, areaId: form.areaId || null, prefId: form.prefId || '' }
+        if (isSlotFull(samePlan, target)) return 'slot_full'
+        tx.set(docRef, listingData)
+        return 'created'
+      })
+      if (result === 'slot_full') {
+        return res.status(409).json({ error: 'slot_full' })
+      }
+    } else {
+      await docRef.set(listingData)
+    }
+
+    const origin = (process.env.SITE_ORIGIN || req.headers.origin || `https://${req.headers.host}`).replace(/\/$/, '')
+    return res.status(200).json({
+      listingId: docRef.id,
+      // マイページリンクはこの応答で1回だけ返す（再発行は管理画面から）
+      mypageUrl: `${origin}/?mypage=${mypageToken}`,
+    })
   } catch (err) {
     console.error('掲載申込の作成処理でエラーが発生しました', err)
     return res.status(500).json({ error: 'internal error' })

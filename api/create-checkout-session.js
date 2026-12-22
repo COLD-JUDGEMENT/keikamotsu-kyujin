@@ -1,22 +1,22 @@
 // api/create-checkout-session.js
-// 企業掲載フォームで有料プランが選択されたときに呼び出される。
-// Stripe Checkout（Stripeが用意する決済ページ）のURLを発行して返す。
+// 審査承認後の有料申込について、Stripe Checkout（決済ページ）のURLを発行する。
+// 申込時には課金しない（新課金ルール）。決済リンクの発行は
+// 管理画面（管理者認証）か、企業マイページ（本人専用トークン）からのみ行える。
+// メール送信基盤が未整備のため、リンクは管理画面で発行して運営が渡すか、
+// 企業がマイページから自分で開く形にする。
 //
 // 必要なVercel環境変数：
-//   STRIPE_SECRET_KEY … Stripeダッシュボード「開発者」→「APIキー」の sk_test_... / sk_live_...
+//   STRIPE_SECRET_KEY            … Stripeダッシュボード「開発者」→「APIキー」
+//   FIREBASE_SERVICE_ACCOUNT_KEY … 申込の検証に使用
+//   ADMIN_UID                    … 管理画面からの発行に必要
+//   SITE_ORIGIN（任意）           … success/cancel URLのorigin。未設定時はヘッダから取得
 //
 import Stripe from 'stripe'
-
-// 料金体系（確定仕様）：円建て・月額・税別。Stripeは「銭」単位ではなく「円そのもの」を
-// 最小単位として扱う設定にする（JPYはゼロ decimal通貨）。
-// 消費税（10%）は自動計算(Stripe Tax)を使わず、下記でline_itemsにもう1行として
-// 明示的に追加する方式にしている（国内・単一税率のみのシンプルな運用のため）。
-const PLAN_PRICES = {
-  area: { amount: 10000, label: '軽貨物求人.com エリア有料枠（月額）' },
-  premium: { amount: 50000, label: '軽貨物求人.com トップ特別広告（月額・全国1社限定）' },
-}
-
-const TAX_RATE = 0.1
+import { getDb } from '../lib/firebase-admin.js'
+import { verifyAdmin } from '../lib/admin-auth.js'
+import { validateCheckoutTarget, buildCheckoutParams } from '../lib/checkout.js'
+import { hashMypageToken } from '../lib/billing.js'
+import { timingSafeEqualStr } from '../lib/security.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -25,53 +25,50 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { plan, listingId, email, companyName } = req.body || {}
-
-    const planInfo = PLAN_PRICES[plan]
-    if (!planInfo) {
-      return res.status(400).json({ error: '無効なプランです' })
-    }
-    if (!listingId) {
+    const { listingId, mypageToken } = req.body || {}
+    if (!listingId || typeof listingId !== 'string') {
       return res.status(400).json({ error: 'listingIdが指定されていません' })
     }
 
+    const db = getDb()
+    const snap = await db.collection('listingRequests').doc(listingId).get()
+    const listing = snap.exists ? snap.data() : null
+    if (!listing) {
+      return res.status(404).json({ error: 'listing_not_found' })
+    }
+
+    // 認証: 管理者、またはマイページ本人（トークンのハッシュ照合）
+    let authorized = false
+    if (mypageToken && typeof mypageToken === 'string' && listing.mypageTokenHash) {
+      authorized = timingSafeEqualStr(hashMypageToken(mypageToken), listing.mypageTokenHash)
+    }
+    if (!authorized) {
+      const admin = await verifyAdmin(req)
+      authorized = admin.ok
+    }
+    if (!authorized) {
+      return res.status(401).json({ error: 'unauthorized' })
+    }
+
+    const targetError = validateCheckoutTarget(listing)
+    if (targetError) {
+      return res.status(400).json({ error: targetError })
+    }
+
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
+    const origin = (process.env.SITE_ORIGIN || req.headers.origin || `https://${req.headers.host}`).replace(/\/$/, '')
+    const params = buildCheckoutParams(listing, listingId, origin)
 
-    const origin = req.headers.origin || `https://${req.headers.host}`
+    // 同じ申込への二重発行を抑える冪等キー（1時間単位）。
+    // セッションが期限切れになった場合は、時間が変われば再発行できる。
+    const bucket = Math.floor(Date.now() / (60 * 60 * 1000))
+    const session = await stripe.checkout.sessions.create(params, {
+      idempotencyKey: `checkout-${listingId}-${bucket}`,
+    })
 
-    const taxAmount = Math.round(planInfo.amount * TAX_RATE)
-
-    const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      payment_method_types: ['card'],
-      customer_email: email || undefined,
-      line_items: [
-        {
-          price_data: {
-            currency: 'jpy',
-            product_data: { name: planInfo.label },
-            unit_amount: planInfo.amount,
-            recurring: { interval: 'month' },
-          },
-          quantity: 1,
-        },
-        {
-          price_data: {
-            currency: 'jpy',
-            product_data: { name: '消費税（10%）' },
-            unit_amount: taxAmount,
-            recurring: { interval: 'month' },
-          },
-          quantity: 1,
-        },
-      ],
-      metadata: {
-        listingId,
-        plan,
-        companyName: companyName || '',
-      },
-      success_url: `${origin}/?payment=success&listingId=${encodeURIComponent(listingId)}`,
-      cancel_url: `${origin}/?payment=cancelled&listingId=${encodeURIComponent(listingId)}`,
+    await snap.ref.update({
+      checkoutSessionId: session.id,
+      checkoutIssuedAt: new Date(),
     })
 
     return res.status(200).json({ url: session.url })

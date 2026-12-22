@@ -21,13 +21,16 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.11.21-2：地図の沖縄県を、濃いグレーの線で縁取りして見やすくした（色は変えず、沖縄だけ。選択中の強調は従来どおり）
 // v2026.11.21-3：トップページから「掲載について」「料金プラン」の2つのセクションと、上のメニューのリンク2つを外した（古いルールの文面が公開されたままになっていたため。企業様向けのご案内ページは TODO.md 公開前に必須の5で新設する）
 // v2026.11.21-4：新着案件と、都道府県別・エリア別の一覧のカードを、2列（スマホは1列）に変更。報酬・月収例・勤務日数などの条件を表示（新着案件は6件）。掲載エリアのまとめ表示は、東京を先頭に、政令指定都市のある都道府県の順で、先頭から3つまで名前を出す
-const APP_VERSION = 'v2026.11.21-4'
+// v2026.12.22-1：管理画面の却下を api/reject-listing 経由に変更（Stripeの解約・返金と合わせて処理。D-028）。返金済み（refunded）の表示ラベル追加と公開表示・承認からの除外
+// v2026.12.22-2：新課金ルール（第3段階）。申込時課金を廃止し承認後に決済リンク発行、枠の申込時確保と解放条件への同意チェック追加、企業マイページ新設、未払い・掲載開始日前の非表示
+// v2026.12.22-3：モックアップのデザイン反映（第4段階）。黒×ガラス×静かな光、有料枠は小さなPRのみ、カード比較項目の標準表示、検索・フィルター、企業向けご案内・特商法雛形・404/ゼロ件表示
+const APP_VERSION = 'v2026.12.22-3'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
-const RULES_VERSION = '2026-11-19-1'   // 料金・掲載開始日・お試し・お支払い・解約と返金のルールの確認（重要事項の文面）
-// お試し中の「継続／解約」の選択期限。日付が決まったら、ここだけ書き換える（本番公開前に必ず確定すること）
-const TRIAL_CHOICE_DEADLINE_TEXT = '【選択期限：未定】'
+const RULES_VERSION = '2026-12-22-1'   // 料金・掲載開始日・お試し・お支払い・解約と返金のルールの確認（重要事項の文面）
+// お試し中の「継続／解約」の選択期限（2026-12-22確定: 掲載開始月の24日23:59）
+const TRIAL_CHOICE_DEADLINE_TEXT = '掲載開始月の24日23:59（日本時間）'
 
 // ===== 全国エリアデータ =====
 const regions = [
@@ -500,219 +503,222 @@ const prefecturePaths = [
 ]
 
 const regionColors = {
-  hokkaido: "#64b5f6", tohoku: "#81c784", kanto: "#ffb74d",
-  chubu: "#ba68c8", kinki: "#e57373", chushikoku: "#4db6ac", kyushu: "#dce775"
+  hokkaido: "#2b4a63", tohoku: "#2c5240", kanto: "#5c4a2a",
+  chubu: "#463a5c", kinki: "#5c3636", chushikoku: "#2a5250", kyushu: "#4d5527"
 }
 
 // ===== スタイル =====
 const styles = `
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: sans-serif; background: #f5f5f5; color: #222; }
+body { font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: #06090f; color: #e8edf5; }
 a { text-decoration: none; color: inherit; }
-.kk-app { max-width: 1100px; margin: 0 auto; }
-.kk-header { background: #1a237e; color: #fff; text-align: center; padding: 20px; }
-.kk-site-name { font-size: 28px; font-weight: 700; letter-spacing: 3px; }
-.kk-site-sub { font-size: 12px; margin-top: 4px; opacity: 0.8; }
-.kk-carryflow-bar { background: #f3f3f3; text-align: center; padding: 7px 12px; border-bottom: 1px solid #e0e0e0; font-size: 13px; }
-.kk-carryflow-text { color: #555; }
-.kk-qr { color: #1565c0; margin-left: 8px; font-weight: 600; cursor: pointer; }
-.kk-premium-ad { background: linear-gradient(135deg, #fff8e1, #ffecb3); border: 2px solid #f9a825; border-radius: 10px; text-align: center; padding: 14px 16px; margin: 10px 16px; cursor: pointer; box-shadow: 0 2px 10px rgba(249,168,37,0.25); transition: transform 0.12s; }
-.kk-premium-ad:hover { transform: translateY(-2px); }
-.kk-premium-label { font-size: 13px; color: #f57f17; font-weight: 700; margin-bottom: 6px; letter-spacing: 0.5px; }
-.kk-premium-company { font-size: 22px; font-weight: 800; color: #222; margin-bottom: 6px; }
-.kk-premium-jobtitle { font-size: 14px; color: #555; font-weight: 600; margin-bottom: 6px; }
-.kk-premium-highlights { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 4px; }
-.kk-premium-chip { background: #fff; border: 1px solid #f9a825; border-radius: 20px; padding: 5px 14px; font-size: 13px; font-weight: 700; color: #333; }
-.kk-premium-chip-pay { background: #f57f17; color: #fff; border-color: #f57f17; }
-.kk-premium-desc { font-size: 13px; color: #666; margin-top: 4px; font-weight: 600; }
-.kk-nav { background: #fff; display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; border-bottom: 1px solid #e0e0e0; }
-.kk-nav-links { display: flex; gap: 20px; }
-.kk-nav-links a { font-size: 13px; color: #444; }
-.kk-nav-links a:hover { color: #1565c0; }
-.kk-btn-post { background: #1a237e; color: #fff; border: none; border-radius: 5px; padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
-.kk-btn-post-outline { background: #fff; color: #1a237e; border: 1px solid #1a237e; }
-.kk-jobdetail-section { background: #fff; border-radius: 8px; padding: 16px; }
+.kk-app { max-width: 1100px; margin: 0 auto; background: radial-gradient(1200px 500px at 50% -100px, rgba(56,189,248,.10), transparent 60%), #06090f; min-height: 100vh; }
+.kk-header { text-align: center; padding: 30px 16px 18px; border-bottom: 1px solid rgba(125,211,252,.18); }
+.kk-site-name { font-size: 30px; font-weight: 700; letter-spacing: 4px; color: #f2f7ff; text-shadow: 0 0 18px rgba(56,189,248,.35); }
+.kk-site-sub { font-size: 12px; margin-top: 6px; color: #93a5bd; letter-spacing: 1px; }
+.kk-carryflow-bar { text-align: center; padding: 8px 12px; border-bottom: 1px solid rgba(148,163,184,.14); font-size: 13px; background: rgba(255,255,255,.02); }
+.kk-carryflow-text { color: #aebdd2; }
+.kk-qr { color: #7dd3fc; margin-left: 8px; font-weight: 600; cursor: pointer; }
+.kk-pr { font-size: 9px; letter-spacing: 1px; color: #8fb8cc; border: 1px solid rgba(125,211,252,.35); border-radius: 3px; padding: 1px 4px; vertical-align: middle; }
+/* 静かな光: 有料枠の縁を細いシアンの光がゆっくり巡る */
+@keyframes kk-quiet-light { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.kk-paid-glow { position: relative; border: 1px solid rgba(125,211,252,.28) !important; background: linear-gradient(rgba(13,20,32,.92), rgba(13,20,32,.92)) padding-box, linear-gradient(120deg, rgba(56,189,248,.05), rgba(125,211,252,.55), rgba(56,189,248,.05)) border-box !important; background-size: 100% 100%, 220% 220% !important; animation: kk-quiet-light 9s ease-in-out infinite; box-shadow: 0 0 14px rgba(56,189,248,.10); }
+.kk-premium-ad { border-radius: 14px; text-align: center; padding: 16px; margin: 14px 16px 4px; cursor: pointer; transition: transform .12s; background: rgba(255,255,255,.03); }
+.kk-premium-ad:hover { transform: translateY(-1px); }
+.kk-premium-label { font-size: 11px; color: #8fb8cc; letter-spacing: 2px; margin-bottom: 6px; }
+.kk-premium-company { font-size: 22px; font-weight: 800; color: #f2f7ff; margin-bottom: 4px; }
+.kk-premium-jobtitle { font-size: 14px; color: #c3d2e6; font-weight: 600; margin-bottom: 8px; }
+.kk-premium-highlights { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
+.kk-premium-chip { background: rgba(255,255,255,.05); border: 1px solid rgba(148,163,184,.25); border-radius: 20px; padding: 5px 14px; font-size: 13px; font-weight: 700; color: #dbe7f5; }
+.kk-premium-chip-pay { border-color: rgba(125,211,252,.5); color: #a5e3ff; }
+.kk-premium-desc { font-size: 12px; color: #7dd3fc; margin-top: 4px; }
+.kk-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid rgba(148,163,184,.14); flex-wrap: wrap; }
+.kk-nav-links { display: flex; gap: 18px; flex-wrap: wrap; }
+.kk-nav-links a { font-size: 13px; color: #b9c9de; cursor: pointer; }
+.kk-nav-links a:hover { color: #7dd3fc; }
+.kk-btn-post { display: inline-block; background: linear-gradient(135deg, #0e3a52, #155e7a); color: #eaf6ff; border: 1px solid rgba(125,211,252,.45); border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.kk-btn-post:hover { box-shadow: 0 0 12px rgba(56,189,248,.25); }
+.kk-btn-post-outline { background: rgba(255,255,255,.03); color: #a5e3ff; }
+.kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { background: rgba(255,255,255,.025); border: 1px solid rgba(148,163,184,.14); border-radius: 14px; padding: 18px 16px; margin: 14px 16px; }
 .kk-jobdetail-header { margin-bottom: 12px; }
-.kk-jobdetail-title { font-size: 18px; margin: 6px 0 4px; }
-.kk-jobdetail-company { font-size: 13px; color: #666; }
-.kk-detail-row { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f2f2f2; font-size: 13px; }
-.kk-detail-label { flex: 0 0 120px; color: #888; font-weight: 600; }
-.kk-detail-text { font-size: 13px; line-height: 1.7; white-space: pre-wrap; color: #333; margin: 4px 0 12px; }
+.kk-jobdetail-title { font-size: 20px; margin: 6px 0 4px; color: #f2f7ff; }
+.kk-jobdetail-company { font-size: 13px; color: #93a5bd; }
+.kk-detail-row { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(148,163,184,.10); font-size: 13px; }
+.kk-detail-label { flex: 0 0 130px; color: #8fa3bc; font-weight: 600; }
+.kk-detail-text { font-size: 13px; line-height: 1.8; white-space: pre-wrap; color: #d3dfef; margin: 4px 0 12px; }
 .kk-jobdetail-contact { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-.kk-terms-section { background: #fff; border-radius: 8px; padding: 16px; }
-.kk-terms-body { font-size: 12.5px; line-height: 1.9; color: #333; white-space: pre-wrap; margin: 14px 0; }
-
-.kk-about-section { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-.kk-about-box { }
-.kk-about-list { font-size: 13px; line-height: 1.9; color: #333; padding-left: 18px; margin: 10px 0 14px; }
-.kk-about-subtitle { font-size: 14px; font-weight: 700; color: #1a237e; margin: 18px 0 6px; }
-.kk-about-example { background: #f5f6fa; border-left: 3px solid #1a237e; border-radius: 4px; padding: 10px 14px; font-size: 12.5px; line-height: 1.9; color: #444; margin: 10px 0 14px; }
-.kk-price-section { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.kk-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 12px 0 4px; }
+.kk-terms-body { font-size: 12.5px; line-height: 1.9; color: #cfdbee; white-space: pre-wrap; margin: 14px 0; }
+.kk-about-list { font-size: 13px; line-height: 1.9; color: #d3dfef; padding-left: 18px; margin: 10px 0 14px; }
+.kk-about-subtitle { font-size: 15px; font-weight: 700; color: #a5e3ff; margin: 20px 0 6px; }
+.kk-about-example { background: rgba(56,189,248,.06); border-left: 3px solid rgba(125,211,252,.6); border-radius: 4px; padding: 10px 14px; font-size: 12.5px; line-height: 1.9; color: #c3d2e6; margin: 10px 0 14px; }
 .kk-price-grid { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
-.kk-price-card { flex: 1 1 200px; border: 1px solid #e0e0e0; border-radius: 8px; padding: 14px; }
-.kk-price-card-premium { border-color: #f57f17; background: #fffbf0; }
-.kk-price-name { font-size: 13px; font-weight: 700; color: #1a237e; margin-bottom: 4px; }
-.kk-price-amount { font-size: 22px; font-weight: 700; color: #222; margin-bottom: 10px; }
-.kk-price-unit { font-size: 11px; font-weight: 400; color: #888; }
-.kk-price-features { font-size: 12px; line-height: 1.8; color: #555; padding-left: 16px; }
-
-
-.kk-search-section { background: #e8eaf6; padding: 14px 16px; border-bottom: 1px solid #e0e0e0; }
-.kk-search-box { display: flex; gap: 8px; max-width: 600px; margin: 0 auto; }
-.kk-search-input { flex: 1; border: 1px solid #ccc; border-radius: 5px; padding: 8px 12px; font-size: 13px; outline: none; }
-.kk-btn-search { background: #1565c0; color: #fff; border: none; border-radius: 5px; padding: 8px 20px; font-size: 13px; font-weight: 600; cursor: pointer; }
-.kk-area-section { background: #fff; padding: 16px; border-bottom: 1px solid #e0e0e0; }
-.kk-section-title { font-size: 15px; font-weight: 700; color: #1a237e; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
-.kk-total-count { font-size: 13px; color: #f57f17; font-weight: 700; }
-.kk-more-link { font-size: 12px; color: #1565c0; font-weight: 400; cursor: pointer; }
+.kk-price-card { flex: 1 1 200px; border: 1px solid rgba(148,163,184,.2); border-radius: 12px; padding: 16px; background: rgba(255,255,255,.03); }
+.kk-price-card-premium { border-color: rgba(125,211,252,.45); }
+.kk-price-name { font-size: 13px; font-weight: 700; color: #a5e3ff; margin-bottom: 4px; }
+.kk-price-amount { font-size: 24px; font-weight: 700; color: #f2f7ff; margin-bottom: 10px; }
+.kk-price-unit { font-size: 11px; font-weight: 400; color: #8fa3bc; }
+.kk-price-features { font-size: 12px; line-height: 1.9; color: #b9c9de; padding-left: 16px; }
+.kk-search-section { padding: 14px 16px; border-bottom: 1px solid rgba(148,163,184,.14); }
+.kk-search-box { display: flex; gap: 8px; max-width: 620px; margin: 0 auto; }
+.kk-search-input { flex: 1; min-width: 0; border: 1px solid rgba(148,163,184,.3); border-radius: 8px; padding: 10px 12px; font-size: 14px; outline: none; background: rgba(255,255,255,.04); color: #e8edf5; font-family: inherit; }
+.kk-search-input:focus { border-color: rgba(125,211,252,.7); box-shadow: 0 0 0 3px rgba(56,189,248,.15); }
+.kk-btn-search { background: linear-gradient(135deg, #0e3a52, #155e7a); color: #eaf6ff; border: 1px solid rgba(125,211,252,.45); border-radius: 8px; padding: 10px 22px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 18px 16px; border-bottom: 1px solid rgba(148,163,184,.12); }
+.kk-listing-section { min-height: 300px; }
+.kk-section-title { font-size: 16px; font-weight: 700; color: #eaf2fd; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kk-total-count { font-size: 13px; color: #7dd3fc; font-weight: 700; }
+.kk-more-link { font-size: 12px; color: #7dd3fc; font-weight: 400; cursor: pointer; }
 .kk-map-wrap { width: 100%; margin-bottom: 16px; }
-.kk-map-svg { width: 100%; max-width: 500px; display: block; margin: 0 auto; background: #e8f4f8; border: 1px solid #ddd; border-radius: 8px; }
-.kk-map-pref { cursor: pointer; transition: filter 0.12s, stroke-width 0.12s; }
-.kk-map-pref:hover { filter: brightness(0.88); }
-.kk-map-label { font-size: 11px; fill: #666; font-weight: 600; pointer-events: none; }
-.kk-map-count { font-size: 9px; fill: #f57f17; font-weight: 700; pointer-events: none; }
-
-.kk-listing-section { background: #fff; padding: 16px; border-bottom: 1px solid #e0e0e0; min-height: 300px; }
-.kk-back-btn { border: none; background: none; color: #1565c0; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 0 12px 0; }
+.kk-map-svg { width: 100%; max-width: 520px; display: block; margin: 0 auto; background: rgba(255,255,255,.02); border: 1px solid rgba(148,163,184,.18); border-radius: 14px; }
+.kk-map-pref { cursor: pointer; transition: filter .12s, stroke-width .12s; }
+.kk-map-pref:hover { filter: brightness(1.5); }
+.kk-map-label { font-size: 11px; fill: #93a5bd; font-weight: 600; pointer-events: none; }
+.kk-map-count { font-size: 9px; fill: #7dd3fc; font-weight: 700; pointer-events: none; }
+.kk-back-btn { border: none; background: none; color: #7dd3fc; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 0 12px 0; font-family: inherit; }
 .kk-back-btn:hover { text-decoration: underline; }
-.kk-breadcrumb { font-size: 12px; color: #888; margin-bottom: 8px; }
-.kk-breadcrumb-sep { margin: 0 6px; color: #ccc; }
-.kk-listing-empty { text-align: center; padding: 40px 16px; color: #777; }
-.kk-listing-empty p { margin-bottom: 16px; font-size: 13px; }
-
-.kk-postform-section { background: #fff; padding: 16px; border-bottom: 1px solid #e0e0e0; }
+.kk-breadcrumb { font-size: 12px; color: #8fa3bc; margin-bottom: 8px; }
+.kk-breadcrumb-sep { margin: 0 6px; color: #4b5d75; }
+.kk-listing-empty { text-align: center; padding: 44px 16px; color: #93a5bd; border: 1px dashed rgba(148,163,184,.25); border-radius: 14px; background: rgba(255,255,255,.02); }
+.kk-listing-empty p { margin-bottom: 16px; font-size: 13px; line-height: 1.8; }
 .kk-postform { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
 .kk-form-group { display: flex; flex-direction: column; gap: 4px; flex: 1; }
-.kk-form-group label { font-size: 12px; font-weight: 600; color: #333; display: flex; align-items: center; gap: 6px; }
-.kk-required { font-size: 10px; background: #ffebee; color: #c62828; padding: 1px 6px; border-radius: 3px; font-weight: 700; }
-.kk-form-group input, .kk-form-group select, .kk-form-group textarea {
-  border: 1px solid #ccc; border-radius: 5px; padding: 8px 10px; font-size: 13px; font-family: inherit; width: 100%; box-sizing: border-box;
-}
+.kk-form-group label { font-size: 12px; font-weight: 600; color: #c3d2e6; display: flex; align-items: center; gap: 6px; }
+.kk-required { font-size: 10px; background: rgba(244,63,94,.15); color: #fda4af; padding: 1px 6px; border-radius: 3px; font-weight: 700; }
+.kk-form-group input, .kk-form-group select, .kk-form-group textarea { border: 1px solid rgba(148,163,184,.3); border-radius: 8px; padding: 9px 10px; font-size: 13px; font-family: inherit; width: 100%; box-sizing: border-box; background: rgba(255,255,255,.04); color: #e8edf5; }
+.kk-form-group select option { color: #111; }
 .kk-form-group textarea { resize: vertical; }
 .kk-form-row { display: flex; gap: 10px; }
 .kk-form-row .kk-form-group, .kk-form-row select { flex: 1; min-width: 0; }
 .kk-form-area-select { margin-top: 8px; }
-.kk-form-section-title { font-size: 14px; font-weight: 700; color: #1a237e; border-bottom: 2px solid #1a237e; padding-bottom: 6px; margin-top: 8px; }
+.kk-form-section-title { font-size: 14px; font-weight: 700; color: #a5e3ff; border-bottom: 1px solid rgba(125,211,252,.35); padding-bottom: 6px; margin-top: 14px; }
 .kk-form-group input[type=text].kk-inline-detail, .kk-form-group > input[type=text]:nth-of-type(2) { margin-top: 8px; }
 .kk-chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
-.kk-top-region { border-top: 1px solid #e0e0e0; padding-top: 8px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
-.kk-top-region-name { font-size: 12px; color: #666; font-weight: 600; }
+.kk-top-region { border-top: 1px solid rgba(148,163,184,.15); padding-top: 8px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.kk-top-region-name { font-size: 12px; color: #93a5bd; font-weight: 600; }
 .kk-top-areas { margin-left: 12px; display: flex; flex-direction: column; gap: 4px; }
 button.kk-chip { font-family: inherit; color: inherit; }
-.kk-chip { display: inline-flex; align-items: center; height: 36px; gap: 5px; font-size: 12px; border: 1px solid #ccc; border-radius: 5px; padding: 0 10px; cursor: pointer; background: #fff; white-space: nowrap; box-sizing: border-box; transition: background 0.1s, border-color 0.1s; }
+.kk-chip { display: inline-flex; align-items: center; height: 36px; gap: 5px; font-size: 12px; border: 1px solid rgba(148,163,184,.3); border-radius: 8px; padding: 0 10px; cursor: pointer; background: rgba(255,255,255,.03); color: #d3dfef; white-space: nowrap; box-sizing: border-box; transition: background .1s, border-color .1s; }
 .kk-chip input { margin: 0; width: 14px; height: 14px; }
-.kk-chip:has(input:checked) { background: #e8eaf6; border-color: #1a237e; font-weight: 600; }
-.kk-hint { font-size: 11px; color: #888; font-weight: 400; }
-.kk-form-agree { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #333; cursor: pointer; }
+.kk-chip:has(input:checked) { background: rgba(56,189,248,.14); border-color: rgba(125,211,252,.7); font-weight: 600; color: #eaf6ff; }
+.kk-hint { font-size: 11px; color: #7e92ad; font-weight: 400; }
+.kk-form-agree { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #d3dfef; cursor: pointer; line-height: 1.7; }
 .kk-form-agree input { margin-top: 3px; }
-.kk-form-agree a { color: #1565c0; }
-.kk-apply-notice { border: 2px solid #1a237e; border-radius: 8px; padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 14px; }
-.kk-apply-notice-title { font-size: 15px; font-weight: 700; color: #1a237e; }
-.kk-apply-notice-key { background: #fff4dc; color: #5c3300; border-radius: 6px; padding: 12px 14px; font-size: 13px; line-height: 1.8; }
+.kk-form-agree a { color: #7dd3fc; }
+.kk-apply-notice { border: 1px solid rgba(125,211,252,.4); border-radius: 12px; padding: 14px; background: rgba(56,189,248,.04); display: flex; flex-direction: column; gap: 14px; }
+.kk-apply-notice-title { font-size: 15px; font-weight: 700; color: #a5e3ff; }
+.kk-apply-notice-key { background: rgba(251,191,36,.08); color: #fde9c0; border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.8; }
 .kk-apply-notice-key-title { font-weight: 700; margin-bottom: 4px; }
-.kk-apply-notice-h { font-size: 13px; font-weight: 700; color: #1a237e; margin-bottom: 4px; }
-.kk-apply-notice-list { font-size: 12.5px; line-height: 1.8; color: #333; padding-left: 20px; }
-.kk-apply-notice-day { background: #fff4dc; color: #5c3300; border-radius: 6px; padding: 10px 14px; font-size: 13px; line-height: 1.8; }
-.kk-form-error { color: #c62828; font-size: 12px; background: #ffebee; padding: 8px 10px; border-radius: 5px; }
-.kk-form-submit { padding: 12px; font-size: 14px; opacity: 1; }
-.kk-form-submit:disabled { background: #bbb; cursor: not-allowed; }
+.kk-apply-notice-h { font-size: 13px; font-weight: 700; color: #a5e3ff; margin-bottom: 4px; }
+.kk-apply-notice-list { font-size: 12.5px; line-height: 1.8; color: #d3dfef; padding-left: 20px; }
+.kk-apply-notice-day { background: rgba(251,191,36,.08); color: #fde9c0; border-radius: 8px; padding: 10px 14px; font-size: 13px; line-height: 1.8; }
+.kk-form-error { color: #fda4af; font-size: 12px; background: rgba(244,63,94,.10); padding: 8px 10px; border-radius: 8px; }
+.kk-form-submit { padding: 13px; font-size: 14px; opacity: 1; }
+.kk-form-submit:disabled { background: rgba(255,255,255,.08); color: #7e92ad; border-color: rgba(148,163,184,.2); cursor: not-allowed; box-shadow: none; }
 .kk-postform-success { text-align: center; padding: 40px 16px; }
-.kk-postform-success p { font-size: 14px; color: #333; margin-bottom: 8px; }
-.kk-postform-success-sub { font-size: 12px !important; color: #777 !important; margin-bottom: 20px !important; }
+.kk-postform-success p { font-size: 14px; color: #d3dfef; margin-bottom: 8px; }
+.kk-postform-success-sub { font-size: 12px !important; color: #93a5bd !important; margin-bottom: 20px !important; }
 .kk-region-list { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; margin-bottom: 12px; }
-.kk-region-item { border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; background: #fff; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
-.kk-region-item:hover { border-color: #1565c0; }
-.kk-region-item.active { border-color: #1565c0; background: #e3f2fd; }
-.kk-region-name { font-size: 12px; font-weight: 600; color: #333; }
-.kk-region-item.active .kk-region-name { color: #1565c0; }
-.kk-region-count { font-size: 11px; color: #f57f17; font-weight: 700; }
-.kk-pref-panel { border: 1px solid #1565c0; border-radius: 8px; padding: 12px; background: #f8fbff; margin-top: 8px; }
-.kk-panel-title { font-size: 11px; color: #1565c0; font-weight: 700; margin-bottom: 8px; }
+.kk-region-item { border: 1px solid rgba(148,163,184,.22); border-radius: 10px; padding: 9px 10px; background: rgba(255,255,255,.03); cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+.kk-region-item:hover { border-color: rgba(125,211,252,.6); }
+.kk-region-item.active { border-color: rgba(125,211,252,.8); background: rgba(56,189,248,.12); }
+.kk-region-name { font-size: 12px; font-weight: 600; color: #dbe7f5; }
+.kk-region-item.active .kk-region-name { color: #a5e3ff; }
+.kk-region-count { font-size: 11px; color: #7dd3fc; font-weight: 700; }
+.kk-pref-panel { border: 1px solid rgba(125,211,252,.35); border-radius: 12px; padding: 12px; background: rgba(56,189,248,.04); margin-top: 8px; }
+.kk-panel-title { font-size: 11px; color: #a5e3ff; font-weight: 700; margin-bottom: 8px; }
 .kk-pref-grid { display: flex; flex-wrap: wrap; gap: 6px; }
-.kk-pref-btn { border: 1px solid #ddd; border-radius: 5px; padding: 6px 10px; font-size: 11px; color: #555; background: #fff; cursor: pointer; text-align: center; }
-.kk-pref-btn:hover { border-color: #1565c0; color: #1565c0; }
-.kk-pref-btn.active { border-color: #1565c0; background: #e3f2fd; color: #1565c0; font-weight: 700; }
-.kk-pref-count { font-size: 10px; color: #f57f17; font-weight: 700; margin-top: 2px; }
-.kk-area-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid #c5d8f0; }
+.kk-pref-btn { border: 1px solid rgba(148,163,184,.25); border-radius: 8px; padding: 6px 10px; font-size: 11px; color: #b9c9de; background: rgba(255,255,255,.03); cursor: pointer; text-align: center; }
+.kk-pref-btn:hover { border-color: rgba(125,211,252,.6); color: #a5e3ff; }
+.kk-pref-btn.active { border-color: rgba(125,211,252,.8); background: rgba(56,189,248,.14); color: #a5e3ff; font-weight: 700; }
+.kk-pref-count { font-size: 10px; color: #7dd3fc; font-weight: 700; margin-top: 2px; }
+.kk-area-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,.2); }
 .kk-area-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; margin-top: 6px; }
-.kk-area-btn { border: 1px solid #ddd; border-radius: 5px; padding: 6px 8px; font-size: 11px; text-align: center; color: #555; background: #fff; cursor: pointer; }
-.kk-area-btn:hover { border-color: #1565c0; color: #1565c0; }
-.kk-area-count { font-size: 10px; color: #f57f17; font-weight: 700; margin-top: 2px; }
+.kk-area-btn { border: 1px solid rgba(148,163,184,.25); border-radius: 8px; padding: 6px 8px; font-size: 11px; text-align: center; color: #b9c9de; background: rgba(255,255,255,.03); cursor: pointer; }
+.kk-area-btn:hover { border-color: rgba(125,211,252,.6); color: #a5e3ff; }
+.kk-area-count { font-size: 10px; color: #7dd3fc; font-weight: 700; margin-top: 2px; }
 .kk-tag { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 3px; font-weight: 600; }
-.kk-tag-premium { background: #ede7f6; color: #512da8; }
-.kk-tag-paid { background: #fff8e1; color: #f57f17; }
-.kk-tag-free { background: #e8f5e9; color: #2e7d32; }
-.kk-jobs-section { background: #fff; padding: 16px; border-bottom: 1px solid #e0e0e0; }
-.kk-job-card { border: 1px solid #eee; border-radius: 7px; padding: 10px 14px; margin-bottom: 8px; background: #fff; cursor: pointer; }
-.kk-job-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.kk-tag-premium { background: rgba(56,189,248,.15); color: #a5e3ff; }
+.kk-tag-paid, .kk-tag-free { background: rgba(255,255,255,.06); color: #93a5bd; }
+.kk-job-card { border: 1px solid rgba(148,163,184,.18); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; background: rgba(255,255,255,.03); cursor: pointer; }
 .kk-job-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-.kk-job-title { font-size: 13px; font-weight: 600; color: #222; }
-.kk-job-meta { font-size: 11px; color: #777; }
+.kk-job-title { font-size: 13px; font-weight: 600; color: #eaf2fd; }
+.kk-job-meta { font-size: 11px; color: #8fa3bc; }
 .kk-job-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.kk-jc { border: 1px solid #eee; border-radius: 8px; padding: 12px 14px; background: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.kk-jc:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.kk-jc { border: 1px solid rgba(148,163,184,.18); border-radius: 14px; padding: 14px; background: rgba(255,255,255,.03); cursor: pointer; display: flex; flex-direction: column; gap: 8px; min-width: 0; transition: transform .12s, box-shadow .12s; }
+.kk-jc:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 .kk-jc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.kk-jc-title { font-size: 14px; font-weight: 700; color: #222; overflow-wrap: anywhere; }
-.kk-jc-company { font-size: 12px; color: #666; margin-top: 2px; overflow-wrap: anywhere; }
-.kk-jc-area { font-size: 12px; color: #666; overflow-wrap: anywhere; }
-.kk-jc-cells { display: grid; gap: 6px; }
-.kk-jc-cell { background: #f5f6f8; border-radius: 6px; padding: 6px 8px; min-width: 0; }
-.kk-jc-cell-label { font-size: 10px; color: #888; }
-.kk-jc-cell-value { font-size: 13px; font-weight: 700; color: #222; overflow-wrap: anywhere; }
+.kk-jc-title { font-size: 15px; font-weight: 700; color: #f2f7ff; overflow-wrap: anywhere; }
+.kk-jc-company { font-size: 12px; color: #93a5bd; margin-top: 2px; overflow-wrap: anywhere; }
+.kk-jc-area { font-size: 12px; color: #aebdd2; overflow-wrap: anywhere; }
+.kk-jc-cells { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.kk-jc-cell { background: rgba(255,255,255,.045); border: 1px solid rgba(148,163,184,.12); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.kk-jc-cell-label { font-size: 10px; color: #7e92ad; }
+.kk-jc-cell-value { font-size: 13px; font-weight: 700; color: #eaf2fd; overflow-wrap: anywhere; }
 .kk-jc-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-.kk-jc-tag { font-size: 11px; background: #f5f6f8; border-radius: 4px; padding: 2px 8px; color: #444; }
-.kk-footer { background: #f0f0f0; text-align: center; padding: 16px; }
+.kk-jc-tag { font-size: 11px; background: rgba(255,255,255,.05); border: 1px solid rgba(148,163,184,.15); border-radius: 20px; padding: 2px 9px; color: #b9c9de; }
+.kk-filter-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.kk-filter-label { font-size: 11px; color: #7e92ad; font-weight: 700; margin-right: 2px; }
+.kk-filter-btn { font-family: inherit; font-size: 12px; border: 1px solid rgba(148,163,184,.3); border-radius: 20px; padding: 5px 12px; background: rgba(255,255,255,.03); color: #b9c9de; cursor: pointer; }
+.kk-filter-btn.active { background: rgba(56,189,248,.16); border-color: rgba(125,211,252,.8); color: #eaf6ff; font-weight: 700; }
+.kk-footer { text-align: center; padding: 22px 16px; border-top: 1px solid rgba(148,163,184,.14); }
 .kk-footer-links { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
-.kk-footer-links a { font-size: 11px; color: #666; }
-.kk-footer-copy { font-size: 10px; color: #999; }
+.kk-footer-links a { font-size: 11px; color: #93a5bd; cursor: pointer; }
+.kk-footer-links a:hover { color: #7dd3fc; }
+.kk-footer-copy { font-size: 10px; color: #5d718c; }
 @media (max-width: 600px) {
-  .kk-site-name { font-size: 20px; }
+  .kk-site-name { font-size: 21px; letter-spacing: 2px; }
   .kk-nav { flex-direction: column; gap: 8px; }
-  .kk-nav-links { gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .kk-nav-links { gap: 12px; justify-content: center; }
   .kk-region-list { grid-template-columns: repeat(2,1fr); }
   .kk-area-grid { grid-template-columns: repeat(2,1fr); }
   .kk-job-grid { grid-template-columns: 1fr; }
+  .kk-jc-cells { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .kk-summary-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .kk-form-row { flex-direction: column; }
+  .kk-detail-label { flex-basis: 104px; }
+  .kk-premium-company { font-size: 18px; }
+  .kk-search-box { flex-direction: row; }
 }
 
-/* ===== 管理画面 ===== */
-.kk-admin-login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f0f2f5; font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
-.kk-admin-login-box { background: #fff; padding: 32px; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 12px; width: 280px; }
+/* ===== 管理画面（視認性優先で暗色に統一） ===== */
+.kk-admin-login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #06090f; font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
+.kk-admin-login-box { background: rgba(255,255,255,.04); border: 1px solid rgba(148,163,184,.2); padding: 32px; border-radius: 14px; display: flex; flex-direction: column; gap: 12px; width: 280px; color: #e8edf5; }
 .kk-admin-login-title { font-size: 16px; font-weight: 700; text-align: center; margin-bottom: 8px; }
-.kk-admin-login-box input { border: 1px solid #ccc; border-radius: 5px; padding: 10px; font-size: 14px; }
-.kk-admin-wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 60px; font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: #f5f6f8; min-height: 100vh; }
+.kk-admin-login-box input { border: 1px solid rgba(148,163,184,.3); border-radius: 8px; padding: 10px; font-size: 14px; background: rgba(255,255,255,.04); color: #e8edf5; }
+.kk-admin-wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 60px; font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: #06090f; color: #e8edf5; min-height: 100vh; }
 .kk-admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.kk-admin-title { font-size: 18px; font-weight: 700; color: #1a237e; }
+.kk-admin-title { font-size: 18px; font-weight: 700; color: #a5e3ff; }
 .kk-admin-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 16px; }
-.kk-admin-stat { background: #fff; border-radius: 8px; padding: 10px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
-.kk-admin-stat span { display: block; font-size: 11px; color: #888; }
-.kk-admin-stat b { font-size: 18px; color: #1a237e; }
+.kk-admin-stat { background: rgba(255,255,255,.04); border: 1px solid rgba(148,163,184,.15); border-radius: 10px; padding: 10px; text-align: center; }
+.kk-admin-stat span { display: block; font-size: 11px; color: #8fa3bc; }
+.kk-admin-stat b { font-size: 18px; color: #a5e3ff; }
 .kk-admin-filters { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
-.kk-admin-filter-btn { border: 1px solid #ccc; background: #fff; border-radius: 16px; padding: 5px 14px; font-size: 12px; cursor: pointer; }
-.kk-admin-filter-btn.active { background: #1a237e; color: #fff; border-color: #1a237e; }
-.kk-admin-loading, .kk-admin-empty { text-align: center; padding: 40px 0; color: #888; font-size: 13px; }
-.kk-admin-card { background: #fff; border-radius: 8px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.kk-admin-filter-btn { border: 1px solid rgba(148,163,184,.3); background: rgba(255,255,255,.03); color: #b9c9de; border-radius: 16px; padding: 5px 14px; font-size: 12px; cursor: pointer; font-family: inherit; }
+.kk-admin-filter-btn.active { background: rgba(56,189,248,.18); color: #eaf6ff; border-color: rgba(125,211,252,.8); }
+.kk-admin-loading, .kk-admin-empty { text-align: center; padding: 40px 0; color: #8fa3bc; font-size: 13px; }
+.kk-admin-card { background: rgba(255,255,255,.035); border: 1px solid rgba(148,163,184,.15); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
 .kk-admin-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .kk-admin-company { font-weight: 700; font-size: 14px; }
 .kk-admin-status { font-size: 11px; padding: 2px 10px; border-radius: 10px; font-weight: 700; }
-.kk-admin-status-pending_review { background: #fff3e0; color: #e65100; }
-.kk-admin-status-approved { background: #e8f5e9; color: #2e7d32; }
-.kk-admin-status-rejected { background: #ffebee; color: #c62828; }
-.kk-ai-screening-badge { font-size: 11px; padding: 6px 10px; border-radius: 5px; margin-bottom: 8px; font-weight: 600; }
-.kk-ai-screening-gray { background: #fff8e1; color: #f57f17; }
-.kk-ai-screening-ng { background: #ffebee; color: #c62828; }
-.kk-admin-card-row { font-size: 12px; color: #555; margin-bottom: 3px; }
-.kk-admin-card-desc { font-size: 12px; color: #777; background: #f9f9f9; padding: 8px; border-radius: 5px; margin-top: 6px; white-space: pre-wrap; }
-.kk-royalty-yes { color: #c62828; font-weight: 700; }
-.kk-admin-card-actions { display: flex; gap: 8px; margin-top: 10px; }
-.kk-admin-card-actions button { border: none; border-radius: 5px; padding: 12px 16px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 44px; flex: 1; }
+.kk-admin-status-pending_review { background: rgba(251,146,60,.16); color: #fdba74; }
+.kk-admin-status-approved { background: rgba(74,222,128,.14); color: #86efac; }
+.kk-admin-status-rejected { background: rgba(244,63,94,.14); color: #fda4af; }
+.kk-ai-screening-badge { font-size: 11px; padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; font-weight: 600; }
+.kk-ai-screening-gray { background: rgba(251,191,36,.12); color: #fcd34d; }
+.kk-ai-screening-ng { background: rgba(244,63,94,.14); color: #fda4af; }
+.kk-admin-card-row { font-size: 12px; color: #b9c9de; margin-bottom: 3px; overflow-wrap: anywhere; }
+.kk-admin-card-desc { font-size: 12px; color: #aebdd2; background: rgba(255,255,255,.04); padding: 8px; border-radius: 8px; margin-top: 6px; white-space: pre-wrap; }
+.kk-royalty-yes { color: #fda4af; font-weight: 700; }
+.kk-admin-card-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.kk-admin-card-actions button { border: none; border-radius: 8px; padding: 12px 16px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 44px; flex: 1; font-family: inherit; }
 .kk-admin-card-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
-.kk-admin-btn-approve { background: #2e7d32; color: #fff; }
-.kk-admin-btn-reject { background: #c62828; color: #fff; }
-.kk-admin-btn-reset { background: #eee; color: #555; }
-
+.kk-admin-btn-approve { background: #166534; color: #dcfce7; }
+.kk-admin-btn-reject { background: #9f1239; color: #ffe4e6; }
+.kk-admin-btn-reset { background: rgba(255,255,255,.08); color: #c3d2e6; }
 .kk-payment-banner { position: relative; padding: 12px 36px 12px 14px; font-size: 13px; text-align: center; }
-.kk-payment-banner-success { background: #e8f5e9; color: #2e7d32; }
-.kk-payment-banner-cancelled { background: #fff3e0; color: #e65100; }
+.kk-payment-banner-success { background: rgba(74,222,128,.12); color: #86efac; }
+.kk-payment-banner-cancelled { background: rgba(251,146,60,.12); color: #fdba74; }
 .kk-payment-banner-close { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: none; background: none; font-size: 16px; cursor: pointer; color: inherit; }
 `
 
@@ -816,9 +822,9 @@ const listingInArea = (l, area, prefId) => {
 }
 
 const PLAN_LABELS = { free: '無料掲載', area: 'エリア有料枠', premium: 'トップ特別広告' }
-const STATUS_LABELS = { pending_review: '審査待ち', approved: '承認済み', rejected: '却下' }
+const STATUS_LABELS = { pending_review: '審査待ち', approved: '承認済み', rejected: '却下', cancelled: '解約済み', stopped: '停止済み' }
 // 求職者向けの公開表示から除外する決済状態（満枠のため返金済みの申込は、承認済みでも表示しない）
-const NOT_PUBLIC_PAYMENT_STATUSES = ['oversold_refund_pending']
+const NOT_PUBLIC_PAYMENT_STATUSES = ['oversold_refund_pending', 'refunded']
 
 // 有料枠の上限：トップ特別広告は全国で1社、エリア有料枠は各エリア5社まで
 // 枠の単位：エリアがある都道府県（東京・広島）はエリアごと、それ以外は都道府県ごと
@@ -841,7 +847,22 @@ const applySlotLimits = (jobs) => {
   }
   return jobs.filter(j => keep.has(j.id))
 }
-const PAYMENT_STATUS_LABELS = { not_required: '対象外（無料）', unpaid: '未払い', paid: '支払い済み', payment_failed: '支払い失敗', cancelled: '解約済み', oversold_refund_pending: '満枠のため自動返金済み（要対応）' }
+const PAYMENT_STATUS_LABELS = { not_required: '対象外（無料）', unpaid: '未払い', trialing: 'お試し期間中', paid: '支払い済み', payment_failed: '支払い失敗', cancelled: '解約済み', oversold_refund_pending: '満枠のため自動返金済み（要対応）', refunded: '返金済み（却下）' }
+// 公開表示してよいか（lib/billing.js isPublicListing と同じ判定のフロント版）
+// 有料は支払い済みかお試し中のみ。掲載開始日前は表示しない。
+const isPublicListing = (j) => {
+  if (j.status !== 'approved') return false
+  if (j.plan !== 'free') {
+    if (!['paid', 'trialing'].includes(j.paymentStatus)) return false
+  } else if (NOT_PUBLIC_PAYMENT_STATUSES.includes(j.paymentStatus) || j.paymentStatus === 'cancelled') {
+    return false
+  }
+  if (j.listingStartDate) {
+    const todayJst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(new Date())
+    if (todayJst < j.listingStartDate) return false
+  }
+  return true
+}
 const JOB_TYPE_LABELS = { commission: '業務委託', spot: 'スポット', contract: '契約社員', employee: '社員', other: 'その他' }
 const VEHICLE_CONDITION_LABELS = { own_required: '持込み可', rental_available: '貸与あり', either: 'どちらでも可' }
 const PAYMENT_TERMS_LABELS = { end_of_month_next: '月末締め翌月末払い', end_of_month_next_next: '月末締め翌々月末払い', weekly: '週払い', daily: '日払い', other: 'その他' }
@@ -890,7 +911,7 @@ const emptyListingForm = {
   invoiceRequired: '',
   workLocation: '', jobDescription: '', benefits: '', qualifications: '', requirements: '',
   // プラン・同意
-  plan: 'free', agree: false, agreeRules: false,
+  plan: 'free', agree: false, agreeRules: false, agreeSlotRelease: false,
 }
 
 const VEHICLE_TAG_LABELS = { own_required: '車両持込み可', rental_available: '車両貸与あり', either: '車両持込み・貸与どちらも可' }
@@ -901,27 +922,30 @@ function JobCard({ job, onOpen }) {
   const paymentTermsText = (job.paymentTermsList || [])
     .map(id => id === 'other' ? (job.paymentTermsOther || '') : PAYMENT_TERMS_OPTIONS.find(o => o.id === id)?.label)
     .filter(Boolean).join('・')
-  const upper = [
-    { label: '報酬', value: job.payRate },
+  // 比較項目はカード上部に標準表示（データがある項目のみ）。有料/無料ラベルは出さず、小さなPRのみ
+  const cells = [
+    { label: '単価・報酬', value: job.payRate },
     { label: '月収例', value: job.monthlyIncomeExample },
     { label: '日当保証', value: job.dailyGuarantee },
-    { label: '支払い', value: paymentTermsText },
-  ].filter(c => c.value).slice(0, 2)
-  const cells = [...upper, ...(workDaysText ? [{ label: '勤務日数', value: workDaysText }] : [])]
+    { label: '支払条件', value: paymentTermsText },
+    { label: '車両条件', value: VEHICLE_CONDITION_LABELS[job.vehicleCondition] || job.vehicleConditionDetail },
+    { label: 'ロイヤリティ', value: job.hasRoyalty === 'yes' ? 'あり' : job.hasRoyalty === 'no' ? 'なし' : '' },
+    { label: '勤務日数', value: workDaysText },
+  ].filter(c => c.value)
   const jobTypeTags = (job.jobTypes || []).map(id => id === 'other' ? (job.jobTypeOther || 'その他') : JOB_TYPE_OPTIONS.find(o => o.id === id)?.label).filter(Boolean)
   const tags = [...jobTypeTags, ...(VEHICLE_TAG_LABELS[job.vehicleCondition] ? [VEHICLE_TAG_LABELS[job.vehicleCondition]] : [])]
   return (
-    <div className="kk-jc" onClick={() => onOpen(job)}>
+    <div className={`kk-jc ${job.plan !== 'free' ? 'kk-paid-glow' : ''}`} onClick={() => onOpen(job)}>
       <div className="kk-jc-head">
         <div>
           <div className="kk-jc-title">{job.jobTitle || job.companyName}</div>
           {job.jobTitle && <div className="kk-jc-company">{job.companyName}</div>}
         </div>
-        <span className={`kk-tag ${job.plan !== 'free' ? 'kk-tag-paid' : 'kk-tag-free'}`}>{job.plan !== 'free' ? '有料' : '無料'}</span>
+        {job.plan !== 'free' && <span className="kk-pr">PR</span>}
       </div>
       <div className="kk-jc-area">📍 {formatListingArea(job) || '未記載'}</div>
       {cells.length > 0 && (
-        <div className="kk-jc-cells" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+        <div className="kk-jc-cells">
           {cells.map(c => (
             <div key={c.label} className="kk-jc-cell">
               <div className="kk-jc-cell-label">{c.label}</div>
@@ -943,6 +967,8 @@ export default function App() {
   const [selectedRegion, setSelectedRegion] = useState(null)
   const [selectedPref, setSelectedPref] = useState(null)
   const [searchText, setSearchText] = useState('')
+  const [submittedSearch, setSubmittedSearch] = useState('')
+  const [jobFilter, setJobFilter] = useState('all') // 一覧・検索の絞り込み
   const [view, setView] = useState('home') // 'home' | 'listing' | 'postForm'
   const [listingSelection, setListingSelection] = useState(null) // { region, pref, area }
   const [publicListings, setPublicListings] = useState([]) // 承認済み求人（求職者向け表示用・全画面共通で購読）
@@ -950,6 +976,7 @@ export default function App() {
   const [postForm, setPostForm] = useState(emptyListingForm)
   const [topAreaOpen, setTopAreaOpen] = useState({}) // トップ広告のエリア指定を開いている都道府県
   const [postStatus, setPostStatus] = useState('idle') // 'idle' | 'submitting' | 'success' | 'error'
+  const [postMypageUrl, setPostMypageUrl] = useState('') // 申込完了時に1回だけ表示するマイページリンク
   const [postError, setPostError] = useState('')
 
   // reCAPTCHA v3のスクリプトを読み込む（掲載申込フォームの不正送信対策）
@@ -972,8 +999,71 @@ export default function App() {
   const [listings, setListings] = useState([])
   const [listingsLoading, setListingsLoading] = useState(false)
   const [adminFilter, setAdminFilter] = useState('all') // 'all' | 'pending_review' | 'approved' | 'rejected'
+  const [adminIssuedLink, setAdminIssuedLink] = useState(null) // { id, label, url } 発行した決済/マイページリンク
 
   // ===== Stripe決済から戻ってきたときの結果表示 =====
+  // ===== 企業マイページ（本人専用リンク ?mypage=トークン） =====
+  const [mypageToken, setMypageToken] = useState('')
+  const [mypageData, setMypageData] = useState(null) // { listingId, view }
+  const [mypageError, setMypageError] = useState('')
+  const [mypageBusy, setMypageBusy] = useState(false)
+  const [cancelStep, setCancelStep] = useState(0) // 解約の2段階確認
+
+  const callMypageApi = async (token, action, extra = {}) => {
+    const res = await fetch('/api/mypage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, action, ...extra }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || 'mypage_failed')
+    return data
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const token = params.get('mypage')
+    if (!token) return
+    setMypageToken(token)
+    setView('mypage')
+    callMypageApi(token, 'get')
+      .then(data => setMypageData(data))
+      .catch(() => setMypageError('リンクが無効です。運営までお問い合わせください。'))
+  }, [])
+
+  const handleMypageAction = async (action, extra = {}) => {
+    setMypageBusy(true)
+    setMypageError('')
+    try {
+      const data = await callMypageApi(mypageToken, action, extra)
+      setMypageData(data)
+      setCancelStep(0)
+    } catch (err) {
+      setMypageError(err.message || '処理に失敗しました')
+    } finally {
+      setMypageBusy(false)
+    }
+  }
+
+  const handleMypageCheckout = async () => {
+    if (!mypageData?.listingId) return
+    setMypageBusy(true)
+    setMypageError('')
+    try {
+      const res = await fetch('/api/create-checkout-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listingId: mypageData.listingId, mypageToken }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.url) throw new Error(data.error || '決済ページを開けませんでした')
+      window.location.href = data.url
+    } catch (err) {
+      setMypageError(err.message || '決済ページを開けませんでした')
+      setMypageBusy(false)
+    }
+  }
+
   const [paymentBanner, setPaymentBanner] = useState(null) // { type: 'success' | 'cancelled' }
 
   useEffect(() => {
@@ -1022,7 +1112,7 @@ export default function App() {
         const jobs = applySlotLimits(
           snapshot.docs
             .map(d => ({ id: d.id, ...d.data() }))
-            .filter(j => !NOT_PUBLIC_PAYMENT_STATUSES.includes(j.paymentStatus))
+            .filter(j => isPublicListing(j))
         )
         jobs.sort((a, b) => {
           const planDiff = (PLAN_ORDER[a.plan] ?? 9) - (PLAN_ORDER[b.plan] ?? 9)
@@ -1080,31 +1170,126 @@ export default function App() {
     }
   }
 
+  // 管理API呼び出し（IDトークン付き）
+  const callAdminApi = async (path, body) => {
+    const idToken = await auth.currentUser?.getIdToken()
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify(body),
+    })
+    const data = await res.json().catch(() => ({}))
+    return { ok: res.ok, data }
+  }
+
   const handleUpdateListingStatus = async (id, newStatus) => {
-    // 承認の前に、枠が埋まっていないか確認する（トップ広告は全国で1社、エリア枠は各エリア5社まで）
-    if (newStatus === 'approved') {
-      const target = listings.find(l => l.id === id)
-      const key = target ? getSlotKey(target) : null
-      if (key) {
-        const taken = listings.filter(l =>
-          l.id !== id &&
-          l.status === 'approved' &&
-          !NOT_PUBLIC_PAYMENT_STATUSES.includes(l.paymentStatus) &&
-          getSlotKey(l) === key
-        ).length
-        if (taken >= SLOT_CAPACITY[target.plan]) {
-          alert('この枠は既に満枠のため、承認できません。承認済みの申込を確認してください。')
+    try {
+      if (newStatus === 'approved') {
+        // 承認はサーバー側で掲載開始日・お試し判定・枠チェックを確定する
+        const { ok, data } = await callAdminApi('/api/approve-listing', { listingId: id })
+        if (!ok) {
+          alert(`承認できませんでした。${data.error || ''}`)
           return
         }
+        if (data.listingStartDate) {
+          alert(`承認しました。掲載開始日は ${data.listingStartDate} です。${data.trialEligible ? 'お試し対象です。' : 'お試し対象ではありません（開始月分の決済が必要です）。'}決済リンクを発行して企業へ渡してください。`)
+        }
+        return
       }
-    }
-    try {
+      if (newStatus === 'rejected') {
+        // 却下はStripeの解約・返金と合わせてサーバー側で処理する（D-028）。
+        // 失敗した場合はstatusが変更されないので、その旨を表示する。
+        const { ok, data } = await callAdminApi('/api/reject-listing', { listingId: id })
+        if (!ok) {
+          alert(`却下できませんでした。${data.error || '解約・返金の処理に失敗しました。'} statusは変更されていません。`)
+        }
+        return
+      }
       await updateDoc(doc(db, 'listingRequests', id), { status: newStatus })
     } catch (err) {
       console.error('ステータス更新に失敗しました', err)
       alert('更新に失敗しました。通信状況をご確認のうえ再度お試しください。')
     }
   }
+
+  // 決済リンク／マイページリンクの発行（メール基盤が無いため運営が企業へ渡す）
+  const handleIssueLink = async (listing, kind) => {
+    try {
+      const path = kind === 'checkout' ? '/api/create-checkout-session' : '/api/issue-mypage-link'
+      const { ok, data } = await callAdminApi(path, { listingId: listing.id })
+      if (!ok) {
+        alert(`リンクを発行できませんでした。${data.error || ''}`)
+        return
+      }
+      setAdminIssuedLink({
+        id: listing.id,
+        label: kind === 'checkout' ? '決済リンク' : 'マイページリンク',
+        url: data.url || data.mypageUrl,
+      })
+    } catch (err) {
+      console.error('リンク発行に失敗しました', err)
+      alert('リンク発行に失敗しました。通信状況をご確認ください。')
+    }
+  }
+
+  // 検索: 都道府県・エリア名、会社名、求人タイトル、仕事内容などのキーワードで絞り込む
+  const searchJobs = (keyword) => {
+    const kw = keyword.trim().toLowerCase()
+    if (!kw) return []
+    return publicListings.filter(j => {
+      const areaNames = [
+        ...getListingPrefIds(j).map(id => prefLookup[id]?.pref.name || ''),
+        ...getListingPrefIds(j).map(id => prefLookup[id]?.region.name || ''),
+        ...getListingAreaIds(j).map(aid => {
+          const pref = prefLookup[AREA_TO_PREF[aid]]?.pref
+          return pref?.areas?.find(a => a.id === aid)?.name || ''
+        }),
+        formatListingArea(j),
+      ].join(' ')
+      const hay = [areaNames, j.companyName, j.jobTitle, j.jobDescription, j.workLocation, j.payRate, j.businessDescription]
+        .filter(Boolean).join(' ').toLowerCase()
+      return kw.split(/\s+/).every(w => hay.includes(w))
+    })
+  }
+  const handleSearch = () => {
+    setSubmittedSearch(searchText)
+    setJobFilter('all')
+    setView('search')
+  }
+  // 軽貨物専用フィルター（既存データで判定できる範囲）
+  const JOB_FILTERS = [
+    { id: 'all', label: 'すべて' },
+    { id: 'commission', label: '業務委託' },
+    { id: 'spot', label: 'スポット' },
+    { id: 'vehicle_rental', label: '車両貸与あり' },
+    { id: 'vehicle_own', label: '車両持込み可' },
+    { id: 'no_royalty', label: 'ロイヤリティなし' },
+    { id: 'daily_guarantee', label: '日当保証あり' },
+    { id: 'weekly_daily_pay', label: '週払い・日払い' },
+  ]
+  const applyJobFilter = (jobs) => {
+    switch (jobFilter) {
+      case 'commission': return jobs.filter(j => (j.jobTypes || []).includes('commission'))
+      case 'spot': return jobs.filter(j => (j.jobTypes || []).includes('spot'))
+      case 'vehicle_rental': return jobs.filter(j => ['rental_available', 'either'].includes(j.vehicleCondition))
+      case 'vehicle_own': return jobs.filter(j => ['own_required', 'either'].includes(j.vehicleCondition))
+      case 'no_royalty': return jobs.filter(j => j.hasRoyalty === 'no')
+      case 'daily_guarantee': return jobs.filter(j => !!j.dailyGuarantee)
+      case 'weekly_daily_pay': return jobs.filter(j => (j.paymentTermsList || []).some(t => ['weekly', 'daily'].includes(t)))
+      default: return jobs
+    }
+  }
+  const filterBar = (
+    <div className="kk-filter-bar">
+      <span className="kk-filter-label">絞り込み</span>
+      {JOB_FILTERS.map(f => (
+        <button key={f.id} className={`kk-filter-btn ${jobFilter === f.id ? 'active' : ''}`} onClick={() => setJobFilter(f.id)}>{f.label}</button>
+      ))}
+    </div>
+  )
 
   const handleRegionClick = (region) => {
     setSelectedRegion(region)
@@ -1156,6 +1341,8 @@ export default function App() {
     setView(termsReturnView)
   }
 
+  const openGuide = () => { setTermsReturnView(view); setView('guide'); window.scrollTo(0, 0) }
+  const openTokusho = () => { setTermsReturnView(view); setView('tokusho'); window.scrollTo(0, 0) }
   const handleBackToSearch = () => {
     setView('home')
   }
@@ -1234,7 +1421,7 @@ export default function App() {
   const handlePostSubmit = async (e) => {
     e.preventDefault()
     if (!postForm.agree) return
-    if (postForm.plan !== 'free' && !postForm.agreeRules) return
+    if (postForm.plan !== 'free' && (!postForm.agreeRules || !postForm.agreeSlotRelease)) return
     const areaScope = buildAreaScope(postForm)
     if (areaScope.prefIds.length === 0) {
       setPostStatus('error')
@@ -1301,6 +1488,8 @@ export default function App() {
           termsVersion: TERMS_VERSION,
           agreedRules: postForm.plan !== 'free' ? postForm.agreeRules : false,
           rulesVersion: postForm.plan !== 'free' ? RULES_VERSION : '',
+          agreedSlotRelease: postForm.plan !== 'free' ? postForm.agreeSlotRelease : false,
+          slotReleaseVersion: postForm.plan !== 'free' ? RULES_VERSION : '',
           recaptchaToken,
         }),
       }).then(async (r) => {
@@ -1313,7 +1502,7 @@ export default function App() {
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(() => reject(new Error('timeout')), 15000)
       })
-      const { listingId } = await Promise.race([writePromise, timeoutPromise])
+      const { listingId, mypageUrl } = await Promise.race([writePromise, timeoutPromise])
 
       // AI審査を実行する（失敗しても申込自体は成立させるため、エラーは握りつぶしてログのみ）
       // OK判定→自動承認、グレー/NG判定→LINE通知、という振り分けはscreen-listing.js側で行う
@@ -1342,35 +1531,19 @@ export default function App() {
         console.error('AI審査の呼び出しでエラーが発生しました（申込自体は正常に完了しています）', screeningErr)
       }
 
-      // 無料プランはここで完了。有料プランはStripeの決済画面へ移動する
-      if (postForm.plan === 'free') {
-        setPostStatus('success')
-        return
-      }
-
-      const res = await fetch('/api/create-checkout-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          plan: postForm.plan,
-          listingId,
-          email: postForm.email,
-          companyName: postForm.companyName,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || 'checkout_session_failed')
-      }
-      // Stripeの決済ページへ移動（このページを離れるため、以降の状態更新は不要）
-      window.location.href = data.url
+      // 申込時には課金しない。審査承認後に決済リンクを案内する（新課金ルール）。
+      setPostMypageUrl(mypageUrl || '')
+      setPostStatus('success')
+      return
     } catch (err) {
       console.error('掲載申込の送信に失敗しました', err)
       setPostStatus('error')
       if (err?.message === 'timeout') {
         setPostError('通信状況が不安定なようです。電波の良い場所で再度お試しいただくか、しばらくしてから再送信してください。')
-      } else if (err?.message === 'checkout_session_failed') {
-        setPostError('申込内容は保存されましたが、決済画面への移動に失敗しました。お手数ですが運営までお問い合わせください。')
+      } else if (err?.message === 'slot_full') {
+        setPostError('申し訳ございません。このエリアの有料枠は満枠のため、現在お申し込みいただけません。')
+      } else if (err?.message === 'slot_release_consent_required' || err?.message === 'consent_required') {
+        setPostError('重要事項へのチェックが不足しています。内容をご確認のうえ、チェックを入れてください。')
       } else {
         setPostError('送信に失敗しました。時間をおいて再度お試しください。')
       }
@@ -1397,6 +1570,101 @@ export default function App() {
       setSelectedRegion(found.region)
       handlePrefClick(found.pref, found.region)
     }
+  }
+
+  // ===== 企業マイページ（独立ビュー） =====
+  if (view === 'mypage') {
+    const v = mypageData?.view
+    const fmtDate = (iso) => iso ? new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(iso)) : ''
+    return (
+      <>
+        <style>{styles}</style>
+        <div className="kk-admin-wrap">
+          <div className="kk-admin-header">
+            <div className="kk-admin-title">企業マイページ</div>
+          </div>
+          {mypageError && <div className="kk-form-error">{mypageError}</div>}
+          {!v && !mypageError && <div className="kk-admin-loading">読み込み中...</div>}
+          {v && (
+            <div className="kk-admin-card">
+              <div className="kk-admin-card-header">
+                <span className="kk-admin-company">{v.companyName}</span>
+                <span className="kk-admin-status">{STATUS_LABELS[v.status] || v.status}</span>
+              </div>
+              <div className="kk-admin-card-row"><b>{v.jobTitle}</b>（{PLAN_LABELS[v.plan] || v.plan}）</div>
+              {v.plan !== 'free' && (
+                <div className="kk-admin-card-row">支払い状況：{PAYMENT_STATUS_LABELS[v.paymentStatus] || v.paymentStatus}</div>
+              )}
+              {v.listingStartDate && (
+                <div className="kk-admin-card-row">掲載開始日：{v.listingStartDate}</div>
+              )}
+              {v.nextBillingDate && (
+                <div className="kk-admin-card-row">次回請求日：{fmtDate(v.nextBillingDate)}（翌月分の前払い）</div>
+              )}
+              {v.trialEligible && v.status === 'approved' && (
+                <div className="kk-admin-card-row">
+                  お試し期間中です。継続する場合は、{fmtDate(v.trialChoiceDeadline)}までに「継続する」を選んでください。
+                  選択がない場合は解約となり、掲載は終了します。
+                  {v.trialChoice === 'continue' && '（継続を選択済みです）'}
+                </div>
+              )}
+
+              <div className="kk-admin-card-actions">
+                {v.needsCheckout && (
+                  <button className="kk-admin-btn-approve" disabled={mypageBusy} onClick={handleMypageCheckout}>
+                    決済手続きへ進む
+                  </button>
+                )}
+                {v.trialEligible && v.status === 'approved' && v.trialChoice !== 'continue' && (
+                  <button
+                    className="kk-admin-btn-approve"
+                    disabled={mypageBusy}
+                    onClick={()=>handleMypageAction('choose_continue')}
+                  >継続する</button>
+                )}
+                {v.plan === 'free' && v.status === 'approved' && (
+                  <button
+                    className="kk-admin-btn-reject"
+                    disabled={mypageBusy}
+                    onClick={()=>{ if (window.confirm('掲載を停止しますか？')) handleMypageAction('stop_free') }}
+                  >掲載を停止する</button>
+                )}
+                {v.plan !== 'free' && v.status === 'approved' && cancelStep === 0 && (
+                  <button
+                    className="kk-admin-btn-reject"
+                    disabled={mypageBusy}
+                    onClick={()=>setCancelStep(1)}
+                  >案件を停止する（解約）</button>
+                )}
+              </div>
+
+              {cancelStep === 1 && (
+                <div className="kk-admin-card-row">
+                  <p>掲載はすぐに終了し、解約となります。よろしいですか？</p>
+                  <div className="kk-admin-card-actions">
+                    <button className="kk-admin-btn-reject" disabled={mypageBusy} onClick={()=>setCancelStep(2)}>はい、停止します</button>
+                    <button className="kk-admin-btn-reset" disabled={mypageBusy} onClick={()=>setCancelStep(0)}>やめる</button>
+                  </div>
+                </div>
+              )}
+              {cancelStep === 2 && (
+                <div className="kk-admin-card-row">
+                  <p>お支払い済みの料金は返金できません。元に戻すこともできません。よろしいですか？</p>
+                  <div className="kk-admin-card-actions">
+                    <button
+                      className="kk-admin-btn-reject"
+                      disabled={mypageBusy}
+                      onClick={()=>handleMypageAction('cancel', { confirmStop: true, confirmNoRefund: true, consentVersion: RULES_VERSION })}
+                    >はい、解約します</button>
+                    <button className="kk-admin-btn-reset" disabled={mypageBusy} onClick={()=>setCancelStep(0)}>やめる</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </>
+    )
   }
 
   // ===== 管理画面（独立ビュー。サイト本体のヘッダー等は表示しない） =====
@@ -1516,7 +1784,13 @@ export default function App() {
                 </div>
               )}
               {listing.plan !== 'free' && (
-                <div className="kk-admin-card-row">支払い状況：{PAYMENT_STATUS_LABELS[listing.paymentStatus] || listing.paymentStatus || '不明'}</div>
+                <div className="kk-admin-card-row">
+                  支払い状況：{PAYMENT_STATUS_LABELS[listing.paymentStatus] || listing.paymentStatus || '不明'}
+                  {listing.listingStartDate && `　掲載開始日：${listing.listingStartDate}`}
+                  {listing.trialEligible != null && `　お試し：${listing.trialEligible ? '対象' : '対象外'}`}
+                  {listing.trialChoice && `　継続選択：${listing.trialChoice === 'continue' ? '継続' : '解約'}`}
+                  {`　枠：${listing.slotReserved ? '確保中' : '未確保/解放済み'}`}
+                </div>
               )}
               <div className="kk-admin-card-row">担当：{listing.contactName}　TEL：{listing.phone}　Mail：{listing.email}</div>
               {listing.companyAddress && <div className="kk-admin-card-row">所在地：{listing.companyAddress}</div>}
@@ -1543,7 +1817,28 @@ export default function App() {
                     onClick={()=>handleUpdateListingStatus(listing.id, 'pending_review')}
                   >審査待ちに戻す</button>
                 )}
+                {listing.plan !== 'free' && listing.status === 'approved' && ['unpaid', 'payment_failed'].includes(listing.paymentStatus) && (
+                  <button
+                    className="kk-admin-btn-reset"
+                    onClick={()=>handleIssueLink(listing, 'checkout')}
+                  >決済リンク発行</button>
+                )}
+                <button
+                  className="kk-admin-btn-reset"
+                  onClick={()=>handleIssueLink(listing, 'mypage')}
+                >マイページリンク発行</button>
               </div>
+              {adminIssuedLink && adminIssuedLink.id === listing.id && (
+                <div className="kk-admin-card-row">
+                  {adminIssuedLink.label}（企業へ渡してください）：
+                  <input
+                    readOnly
+                    value={adminIssuedLink.url}
+                    onFocus={e=>e.target.select()}
+                    style={{ width: '100%', marginTop: 4 }}
+                  />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -1574,13 +1869,14 @@ export default function App() {
           const premiumJob = publicListings.find(j => j.plan === 'premium')
           if (!premiumJob) return null
           return (
-            <div className="kk-premium-ad" onClick={()=>openJobDetail(premiumJob)}>
-              <div className="kk-premium-label">★ プレミアム広告（全国1社限定）</div>
+            <div className="kk-premium-ad kk-paid-glow" onClick={()=>openJobDetail(premiumJob)}>
+              <div className="kk-premium-label">トップ特別広告（全国1社限定） <span className="kk-pr">PR</span></div>
               <div className="kk-premium-company">{premiumJob.companyName}</div>
               {premiumJob.jobTitle && <div className="kk-premium-jobtitle">{premiumJob.jobTitle}</div>}
               <div className="kk-premium-highlights">
-                <span className="kk-premium-chip">📍 {getAreaLabel(premiumJob)}</span>
+                <span className="kk-premium-chip">📍 {formatListingArea(premiumJob) || getAreaLabel(premiumJob)}</span>
                 {premiumJob.payRate && <span className="kk-premium-chip kk-premium-chip-pay">💰 {premiumJob.payRate}</span>}
+                {premiumJob.dailyGuarantee && <span className="kk-premium-chip">日当保証 {premiumJob.dailyGuarantee}</span>}
               </div>
               <div className="kk-premium-desc">▶ 詳しく見る</div>
             </div>
@@ -1592,6 +1888,7 @@ export default function App() {
           <div className="kk-nav-links">
             <a href="#area" onClick={(e)=>{e.preventDefault(); scrollToSection('area')}}>エリアから探す</a>
             <a href="#jobs" onClick={(e)=>{e.preventDefault(); scrollToSection('jobs')}}>新着案件</a>
+            <a href="#guide" onClick={(e)=>{e.preventDefault(); openGuide()}}>掲載のご案内</a>
           </div>
           <button className="kk-btn-post" onClick={()=>openPostForm()}>案件を掲載する</button>
         </nav>
@@ -1604,9 +1901,10 @@ export default function App() {
               placeholder="都道府県・エリア・キーワードで検索..."
               value={searchText}
               onChange={e => setSearchText(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') handleSearch() }}
               className="kk-search-input"
             />
-            <button className="kk-btn-search">検索</button>
+            <button className="kk-btn-search" onClick={handleSearch}>検索</button>
           </div>
         </div>
 
@@ -1614,9 +1912,9 @@ export default function App() {
         {paymentBanner && (
           <div className={`kk-payment-banner kk-payment-banner-${paymentBanner.type}`}>
             {paymentBanner.type === 'success' ? (
-              <>✅ お申し込みありがとうございます。決済が完了しました。担当より内容確認のご連絡をいたします。</>
+              <>✅ お手続きありがとうございます。決済情報の登録が完了しました。掲載開始日より掲載を開始します。</>
             ) : (
-              <>決済がキャンセルされました。申込内容は保存されていますので、もう一度お申し込みの際はお問い合わせください。</>
+              <>決済手続きがキャンセルされました。マイページから再度お手続きいただけます。</>
             )}
             <button className="kk-payment-banner-close" onClick={()=>setPaymentBanner(null)}>×</button>
           </div>
@@ -1643,7 +1941,7 @@ export default function App() {
                     d={p.d}
                     fill={regionColors[p.regionId]}
                     fillOpacity={isSelectedRegion ? 1 : 0.5}
-                    stroke={isSelectedPref ? '#1a237e' : (p.id === 'okinawa' ? '#546e7a' : '#fff')}
+                    stroke={isSelectedPref ? '#7dd3fc' : (p.id === 'okinawa' ? '#5d718c' : 'rgba(148,163,184,.35)')}
                     strokeWidth={isSelectedPref ? 2.2 : (p.id === 'okinawa' ? 1.5 : 0.6)}
                     className="kk-map-pref"
                     onClick={() => handleMapPrefClick(p.id)}
@@ -1655,7 +1953,7 @@ export default function App() {
               {/* 沖縄の別枠表示 */}
               <rect
                 x={OKI_BOX.x} y={OKI_BOX.y} width={OKI_BOX.w} height={OKI_BOX.h}
-                fill="none" stroke="#aaa" strokeDasharray="3,3" strokeWidth="1"
+                fill="none" stroke="rgba(148,163,184,.5)" strokeDasharray="3,3" strokeWidth="1"
               />
               <text x={OKI_BOX.x + 4} y={OKI_BOX.y - 6} className="kk-map-label" fontSize="10">沖縄県</text>
             </svg>
@@ -1741,15 +2039,25 @@ export default function App() {
               {(listingSelection.area || listingSelection.pref).name}の軽貨物求人一覧
             </div>
 
+            {filterBar}
             {(() => {
-              const jobs = listingSelection.area
+              const areaJobs = listingSelection.area
                 ? publicListings.filter(j => listingInArea(j, listingSelection.area, listingSelection.pref.id))
                 : publicListings.filter(j => listingInPref(j, listingSelection.pref.id))
+              const jobs = applyJobFilter(areaJobs)
+              if (areaJobs.length === 0) {
+                return (
+                  <div className="kk-listing-empty">
+                    <p>現在、{(listingSelection.area || listingSelection.pref).name}に掲載中の求人はありません。<br />新しい求人が掲載され次第、こちらに表示されます。</p>
+                    <button className="kk-btn-post" onClick={()=>openPostForm(listingSelection.region.id, listingSelection.pref.id, listingSelection.area?.id || '')}>この地域に案件を掲載する</button>
+                  </div>
+                )
+              }
               if (jobs.length === 0) {
                 return (
                   <div className="kk-listing-empty">
-                    <p>現在、{(listingSelection.area || listingSelection.pref).name}の求人情報を準備中です。近日公開予定！</p>
-                    <button className="kk-btn-post" onClick={()=>openPostForm(listingSelection.region.id, listingSelection.pref.id, listingSelection.area?.id || '')}>この地域に案件を掲載する</button>
+                    <p>絞り込み条件に合う求人はありません。条件を変えてお試しください。</p>
+                    <button className="kk-btn-post kk-btn-post-outline" onClick={() => setJobFilter('all')}>絞り込みを解除する</button>
                   </div>
                 )
               }
@@ -1770,10 +2078,33 @@ export default function App() {
             <button className="kk-back-btn" onClick={handleBackFromJobDetail}>← 一覧に戻る</button>
 
             <div className="kk-jobdetail-header">
-              <span className={`kk-tag ${selectedJob.plan!=='free'?'kk-tag-paid':'kk-tag-free'}`}>{selectedJob.plan!=='free'?'有料掲載':'無料掲載'}</span>
+              {selectedJob.plan!=='free' && <span className="kk-pr">PR</span>}
               <h1 className="kk-jobdetail-title">{selectedJob.jobTitle || selectedJob.companyName}</h1>
               <div className="kk-jobdetail-company">{selectedJob.companyName}</div>
             </div>
+
+            {(() => {
+              const summary = [
+                { label: '単価・報酬', value: selectedJob.payRate },
+                { label: '月収例', value: selectedJob.monthlyIncomeExample },
+                { label: '日当保証', value: selectedJob.dailyGuarantee },
+                { label: '支払条件', value: (selectedJob.paymentTermsList||[]).map(id => PAYMENT_TERMS_OPTIONS.find(o=>o.id===id)?.label).filter(Boolean).join('・') || selectedJob.paymentTermsOther },
+                { label: '車両条件', value: VEHICLE_CONDITION_LABELS[selectedJob.vehicleCondition] || selectedJob.vehicleConditionDetail },
+                { label: 'ロイヤリティ', value: selectedJob.hasRoyalty === 'yes' ? 'あり' : selectedJob.hasRoyalty === 'no' ? 'なし' : '' },
+                { label: '勤務日数', value: (selectedJob.workDays||[]).map(id => WORK_DAYS_OPTIONS.find(o=>o.id===id)?.label).filter(Boolean).join('・') },
+                { label: '掲載エリア', value: formatListingArea(selectedJob) },
+              ].filter(c => c.value)
+              return summary.length > 0 && (
+                <div className="kk-summary-grid">
+                  {summary.map(c => (
+                    <div key={c.label} className="kk-jc-cell">
+                      <div className="kk-jc-cell-label">{c.label}</div>
+                      <div className="kk-jc-cell-value">{c.value}</div>
+                    </div>
+                  ))}
+                </div>
+              )
+            })()}
 
             <div className="kk-form-section-title">基本情報</div>
             <div className="kk-detail-row"><span className="kk-detail-label">勤務地</span><span>{selectedJob.workLocation || selectedJob.companyAddress || '未記載'}</span></div>
@@ -1830,7 +2161,13 @@ export default function App() {
             {postStatus === 'success' ? (
               <div className="kk-postform-success">
                 <p>掲載申込を受け付けました。ありがとうございます！</p>
-                <p className="kk-postform-success-sub">内容を確認のうえ、担当より折り返しご連絡いたします（AI審査でグレー判定の場合は運営者から個別確認のご連絡が入ることがあります）。</p>
+                <p className="kk-postform-success-sub">審査のうえ、承認されましたら決済のご案内をいたします。申込時点ではお支払いは発生しません。</p>
+                {postMypageUrl && (
+                  <p className="kk-postform-success-sub">
+                    企業マイページ（継続・解約・掲載停止の手続き用）です。リンクを保存してください：<br />
+                    <a href={postMypageUrl}>{postMypageUrl}</a>
+                  </p>
+                )}
                 <button className="kk-btn-post" onClick={handleBackToSearch}>トップに戻る</button>
               </div>
             ) : (
@@ -2149,7 +2486,8 @@ export default function App() {
                         <div className="kk-apply-notice-h">3. お試し期間とお支払い</div>
                         <ul className="kk-apply-notice-list">
                           <li>掲載開始月は無料のお試し期間です。初回のお支払いは、掲載開始月の25日（翌月分）。以降は毎月25日に自動でお支払いが発生します</li>
-                          <li>お試し期間中に、マイページで「継続」か「解約」をお選びいただきます（ご登録のメールアドレスにご案内をお送りします）。{TRIAL_CHOICE_DEADLINE_TEXT}までにお選びいただけない場合は、解約となります</li>
+                          <li>お試し期間中に、企業マイページで「継続」か「解約」をお選びいただきます（マイページのリンクは申込完了時に表示します）。{TRIAL_CHOICE_DEADLINE_TEXT}までにお選びいただけない場合は、解約となり、掲載は終了します</li>
+                          <li>決済手続きは審査承認後にご案内します。お試し対象の場合は、掲載開始月25日の初回請求までお支払いは発生しません</li>
                           <li>お試し期間は1事業者につき1回です。2件目以降のお申込みと、解約後の再お申込みには、お試し期間はありません。この場合は、審査の承認時に掲載開始月分のお支払いが発生します（承認されなかった場合は発生しません）</li>
                         </ul>
                       </div>
@@ -2164,7 +2502,16 @@ export default function App() {
                       </div>
 
                       <div>
-                        <div className="kk-apply-notice-h">5. その他</div>
+                        <div className="kk-apply-notice-h">5. 有料枠の確保と解放</div>
+                        <ul className="kk-apply-notice-list">
+                          <li>有料枠（エリア有料枠は各エリア5社まで、トップ特別広告は全国1社）は、お申込み時点で1枠を確保します。満枠の場合はお申し込みいただけません</li>
+                          <li>確保した枠は、次の場合に解放され、他の企業様がお申し込みできる状態に戻ります：①審査で掲載をお断りした場合　②お試し期間中に解約した場合、または継続の選択期限までに選択がなかった場合　③承認されないまま、お申込み月の翌月25日を過ぎた場合</li>
+                          <li>枠が解放された後に掲載をご希望の場合は、あらためてお申し込みが必要となり、その時点で満枠の場合はお申し込みいただけません</li>
+                        </ul>
+                      </div>
+
+                      <div>
+                        <div className="kk-apply-notice-h">6. その他</div>
                         <ul className="kk-apply-notice-list">
                           <li>有料広告には小さく「PR」と表示されます</li>
                           <li>掲載は審査の上で決定します。審査の結果によっては、掲載をお断りする場合があります</li>
@@ -2186,6 +2533,13 @@ export default function App() {
                   </label>
                 )}
 
+                {postForm.plan !== 'free' && (
+                  <label className="kk-form-agree">
+                    <input type="checkbox" checked={postForm.agreeSlotRelease} onChange={e=>updatePostForm('agreeSlotRelease', e.target.checked)} />
+                    <span>有料枠は申込時に確保され、審査で掲載をお断りした場合、お試し期間中に解約した場合（継続の選択がなかった場合を含む）、承認されないまま申込月の翌月25日を過ぎた場合に、枠が解放されることを確認しました（必須）</span>
+                  </label>
+                )}
+
                 {postStatus === 'error' && <div className="kk-form-error">{postError}</div>}
 
                 <button
@@ -2193,7 +2547,7 @@ export default function App() {
                   className="kk-btn-post kk-form-submit"
                   disabled={
                     !postForm.agree ||
-                    (postForm.plan !== 'free' && !postForm.agreeRules) ||
+                    (postForm.plan !== 'free' && (!postForm.agreeRules || !postForm.agreeSlotRelease)) ||
                     postStatus === 'submitting' ||
                     postForm.jobTypes.length === 0 ||
                     postForm.paymentTermsList.length === 0 ||
@@ -2204,6 +2558,132 @@ export default function App() {
                 </button>
               </form>
             )}
+          </section>
+        )}
+
+        {/* 検索結果 */}
+        {view === 'search' && (
+          <section id="searchResults" className="kk-listing-section">
+            <button className="kk-back-btn" onClick={handleBackToSearch}>← エリア検索に戻る</button>
+            <div className="kk-section-title">
+              「{submittedSearch}」の検索結果
+              <span className="kk-total-count">{applyJobFilter(searchJobs(submittedSearch)).length}件</span>
+            </div>
+            {filterBar}
+            {(() => {
+              const found = searchJobs(submittedSearch)
+              const jobs = applyJobFilter(found)
+              if (!submittedSearch.trim()) return (
+                <div className="kk-listing-empty"><p>都道府県・エリア・キーワードを入力して検索してください。</p></div>
+              )
+              if (found.length === 0) return (
+                <div className="kk-listing-empty">
+                  <p>「{submittedSearch}」に合う求人は見つかりませんでした。<br />エリアから探すか、キーワードを変えてお試しください。</p>
+                  <button className="kk-btn-post kk-btn-post-outline" onClick={handleBackToSearch}>エリアから探す</button>
+                </div>
+              )
+              if (jobs.length === 0) return (
+                <div className="kk-listing-empty">
+                  <p>絞り込み条件に合う求人はありません。</p>
+                  <button className="kk-btn-post kk-btn-post-outline" onClick={() => setJobFilter('all')}>絞り込みを解除する</button>
+                </div>
+              )
+              return (
+                <div className="kk-job-grid">
+                  {jobs.map(job => <JobCard key={job.id} job={job} onOpen={openJobDetail} />)}
+                </div>
+              )
+            })()}
+          </section>
+        )}
+
+        {/* 企業向けご案内 */}
+        {view === 'guide' && (
+          <section id="guide" className="kk-about-section">
+            <button className="kk-back-btn" onClick={handleBackToSearch}>← トップに戻る</button>
+            <div className="kk-section-title">求人を掲載したい企業様へ</div>
+            <p className="kk-detail-text">軽貨物求人.comは、全国の軽貨物ドライバー向け求人をエリアから探せる専門サイトです。掲載内容は企業様ご自身で入力いただき、運営またはAIが審査したうえで掲載します。掲載作業の代行は行いません。</p>
+
+            <div className="kk-about-subtitle">料金プラン</div>
+            <div className="kk-price-grid">
+              <div className="kk-price-card kk-price-card-premium kk-paid-glow">
+                <div className="kk-price-name">トップ特別広告 <span className="kk-pr">PR</span></div>
+                <div className="kk-price-amount">月額 50,000円<span className="kk-price-unit">（税別）</span></div>
+                <ul className="kk-price-features">
+                  <li>全国で1社限定</li>
+                  <li>トップページ上部に掲載</li>
+                  <li>掲載エリアは複数選択可</li>
+                </ul>
+              </div>
+              <div className="kk-price-card kk-paid-glow">
+                <div className="kk-price-name">エリア有料枠 <span className="kk-pr">PR</span></div>
+                <div className="kk-price-amount">月額 10,000円<span className="kk-price-unit">（税別）</span></div>
+                <ul className="kk-price-features">
+                  <li>各エリア5社まで</li>
+                  <li>エリア一覧の上部に掲載</li>
+                </ul>
+              </div>
+              <div className="kk-price-card">
+                <div className="kk-price-name">無料掲載</div>
+                <div className="kk-price-amount">0円</div>
+                <ul className="kk-price-features">
+                  <li>掲載数に上限なし</li>
+                  <li>有料枠の下に掲載</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="kk-about-subtitle">掲載開始とお支払いのルール（有料プラン）</div>
+            <ul className="kk-about-list">
+              <li>審査の承認が毎月25日までに完了すれば翌月1日、完了しなければ翌々月1日に掲載を開始します。</li>
+              <li>掲載開始月は無料のお試し期間です（お試しは1事業者につき1回のみ。電話番号またはメールアドレスで判定します）。</li>
+              <li>初回請求は掲載開始月の25日で、翌月分の前払いです。以降は毎月25日に自動課金します（カード決済のみ、日割りなし）。</li>
+              <li>お試し期間中の継続／解約は企業マイページで選択してください（期限：開始月の24日23:59。選択がない場合は解約となります）。</li>
+              <li>解約は請求日の前日23:59まで、企業マイページのボタンから行えます。解約すると掲載はすぐに終了し、返金はありません。</li>
+              <li>有料枠は申込時に確保します。審査で掲載をお断りした場合、お試し期間中に解約した場合（継続の選択がなかった場合を含む）、承認されないまま申込月の翌月25日を過ぎた場合は、枠を解放します。</li>
+              <li>有料広告には小さく「PR」と表示されます。</li>
+              <li>掲載は審査の上で決定します。審査の結果によっては、掲載をお断りする場合があります。その場合、課金は行いません（課金済みの場合は解約と返金を行います）。</li>
+            </ul>
+
+            <div className="kk-about-subtitle">掲載までの流れ</div>
+            <ul className="kk-about-list">
+              <li>1. 申込フォームでプランを選び、求人内容をご自身で入力して申し込みます。</li>
+              <li>2. 運営またはAIが内容を審査します（有料プランは必ず運営が確認します）。</li>
+              <li>3. 承認後、企業マイページから決済手続きを行います（お試し期間中は請求されません）。</li>
+              <li>4. 掲載開始日から求人が公開されます。継続・解約・停止はマイページから行えます。</li>
+            </ul>
+
+            <button className="kk-btn-post" onClick={()=>openPostForm()}>案件を掲載する</button>
+          </section>
+        )}
+
+        {/* 特定商取引法に基づく表記（雛形） */}
+        {view === 'tokusho' && (
+          <section id="tokusho" className="kk-terms-section">
+            <button className="kk-back-btn" onClick={handleBackToSearch}>← トップに戻る</button>
+            <div className="kk-section-title">特定商取引法に基づく表記</div>
+            <div className="kk-detail-row"><span className="kk-detail-label">事業者名</span><span>【要記入：事業者名・屋号】</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">運営責任者</span><span>【要記入：氏名】</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">所在地</span><span>【要記入：住所】</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">電話番号</span><span>【要記入：電話番号】</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">メールアドレス</span><span>【要記入：連絡先メールアドレス】</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">販売価格</span><span>トップ特別広告 月額50,000円（税別）、エリア有料枠 月額10,000円（税別）。消費税10%を別途加算します。</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">商品代金以外の費用</span><span>インターネット接続料金等はお客様のご負担となります。</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">支払方法</span><span>クレジットカード決済（Stripe）</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">支払時期</span><span>掲載開始月は無料お試し期間とし、初回請求は掲載開始月の25日（翌月分の前払い）、以降は毎月25日に自動課金します。お試し対象外の申込は承認時に掲載開始月分を課金します。</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">掲載開始時期</span><span>審査の承認が毎月25日までに完了した場合は翌月1日、完了しなかった場合は翌々月1日。</span></div>
+            <div className="kk-detail-row"><span className="kk-detail-label">解約・返金</span><span>解約は請求日の前日23:59まで企業マイページから行えます。解約すると掲載は即時に終了し、日割り返金は行いません。運営が審査で掲載をお断りした場合は、課金を行わないか、課金済みの場合は解約と返金を行います。</span></div>
+            <p className="kk-detail-text">※【要記入】の項目は公開前に確定し、弁護士等の確認を受けたうえで掲載してください。</p>
+          </section>
+        )}
+
+        {/* 404（未知の画面・求人が見つからない場合） */}
+        {(!['home','listing','jobDetail','postForm','terms','privacy','search','guide','tokusho'].includes(view) || (view === 'jobDetail' && !selectedJob) || (view === 'listing' && !listingSelection)) && (
+          <section className="kk-listing-section">
+            <div className="kk-listing-empty">
+              <p>お探しのページは見つかりませんでした。<br />求人が掲載終了しているか、URLが変わっている可能性があります。</p>
+              <button className="kk-btn-post" onClick={handleBackToSearch}>トップに戻る</button>
+            </div>
           </section>
         )}
 
@@ -2228,8 +2708,8 @@ export default function App() {
         {/* フッター */}
         <footer className="kk-footer">
           <div className="kk-footer-links">
-            <a href="#">掲載のお問い合わせ</a>
-            <a href="#">特定商取引法に基づく表記</a>
+            <a href="#guide" onClick={e=>{e.preventDefault(); openGuide()}}>掲載のご案内・お問い合わせ</a>
+            <a href="#tokusho" onClick={e=>{e.preventDefault(); openTokusho()}}>特定商取引法に基づく表記</a>
             <a href="#" onClick={e=>{e.preventDefault(); openTerms()}}>利用規約</a>
             <a href="#" onClick={e=>{e.preventDefault(); openPrivacy()}}>プライバシーポリシー</a>
           </div>

@@ -6,11 +6,18 @@
 // 必要なVercel環境変数：
 //   LINE_CHANNEL_ACCESS_TOKEN … LINE Developersコンソールで発行したチャネルアクセストークン
 //   LINE_TARGET_USER_ID       … 通知を受け取るT2yさんのLINEユーザーID
+//   INTERNAL_API_SECRET       … 内部呼び出し認証用シークレット（未設定時は全て拒否）
 //
+import { isInternalAuthorized } from '../lib/security.js'
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
     return res.status(405).json({ error: 'Method Not Allowed' })
+  }
+
+  // 内部API認証：外部からの偽通知・送信枠消費を防ぐ
+  if (!isInternalAuthorized(req.headers)) {
+    return res.status(401).json({ error: 'unauthorized' })
   }
 
   try {
@@ -23,11 +30,15 @@ export default async function handler(req, res) {
     const isGray = type === 'gray_flag'
     const isNg = type === 'ng_flag'
     const isOversold = type === 'oversold_refund'
+    const isRejectFailed = type === 'reject_failed'
+    const isPaymentFailed = type === 'payment_failed'
 
     let headline = '📩 新しい掲載申込があります'
     if (isGray) headline = '⚠️ AI審査でグレー判定の申込があります'
     if (isNg) headline = '🚫 AI審査でNG判定・自動却下しました'
     if (isOversold) headline = '💸 満枠のため決済を自動返金しました（要確認）'
+    if (isRejectFailed) headline = '🚨 却下時の解約・返金に失敗しました（要手動対応）'
+    if (isPaymentFailed) headline = '💳 自動請求が失敗しました（要確認）'
 
     const bodyLines = [
       `会社名：${companyName}`,
@@ -39,6 +50,13 @@ export default async function handler(req, res) {
     } else if (isOversold) {
       bodyLines.push(`エリア：${areaLabel || '(不明)'}`)
       bodyLines.push('決済タイミングが重なり満枠を超えたため、自動的に返金・解約しました。企業様への連絡をお願いします。')
+    } else if (isPaymentFailed) {
+      bodyLines.push(`エリア：${areaLabel || '(不明)'}`)
+      if (reason) bodyLines.push(`理由：${reason}`)
+    } else if (isRejectFailed) {
+      bodyLines.push(`エリア：${areaLabel || '(不明)'}`)
+      if (reason) bodyLines.push(`理由：${reason}`)
+      bodyLines.push('statusは変更していません。Stripeと管理画面を確認してください。')
     } else {
       bodyLines.push(`エリア：${areaLabel || '(不明)'}`)
     }
@@ -51,8 +69,8 @@ export default async function handler(req, res) {
         { type: 'postback', label: 'やはり承認する', data: `action=approve&listingId=${listingId}` },
         { type: 'uri', label: '管理画面を開く', uri: 'https://keikamotsu-kyujin.vercel.app/?admin=1' },
       ]
-    } else if (isOversold) {
-      // 返金済みなので承認/却下は不要。管理画面で状況確認するボタンのみ
+    } else if (isOversold || isRejectFailed || isPaymentFailed) {
+      // 返金済み／失敗時は承認/却下ボタン不要。管理画面で状況確認するボタンのみ
       actions = [
         { type: 'uri', label: '管理画面を開く', uri: 'https://keikamotsu-kyujin.vercel.app/?admin=1' },
       ]

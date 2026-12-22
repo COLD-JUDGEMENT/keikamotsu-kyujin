@@ -17,7 +17,8 @@
 //                                   1行の文字列として設定（改行はそのままでOK）
 //
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
-import { getFirestore } from 'firebase-admin/firestore'
+import { getFirestore, FieldValue } from 'firebase-admin/firestore'
+import { internalHeaders } from '../lib/security.js'
 
 // Firebase Admin初期化（複数回初期化されないようgetApps()でガード）
 function getDb() {
@@ -96,7 +97,7 @@ async function sendLineNotification(req, { type, listingId, companyName, jobTitl
     const baseUrl = `https://${req.headers['x-forwarded-host'] || req.headers.host}`
     await fetch(`${baseUrl}/api/notify-line`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...internalHeaders() },
       body: JSON.stringify({ type, listingId, companyName, jobTitle, areaLabel, reason }),
     })
   } catch (err) {
@@ -111,23 +112,51 @@ export default async function handler(req, res) {
   }
 
   try {
-    const {
-      listingId, companyName, businessDescription, jobTitle,
-      workLocation, jobDescription, benefits, qualifications, requirements, areaLabel,
-    } = req.body || {}
-
-    if (!listingId || !companyName) {
-      return res.status(400).json({ error: '必要な情報が不足しています' })
+    // 本文は listingId のみ信頼する。判定材料はFirestoreの実データから読む
+    // （細工した本文で自動承認・自動却下を誘発できないようにするため）。
+    const { listingId } = req.body || {}
+    if (!listingId || typeof listingId !== 'string') {
+      return res.status(400).json({ error: 'listingIdが指定されていません' })
     }
 
-    const { verdict, reason } = await runAiScreening({
-      companyName, businessDescription, jobTitle, workLocation,
-      jobDescription, benefits, qualifications, requirements,
+    const db = getDb()
+    const ref = db.collection('listingRequests').doc(listingId)
+
+    // 審査の実行権を原子的に確保する（冪等化）。
+    // screenedAt が既にある申込は再実行しない（重複通知・判定操作の防止）。
+    // 再審査が必要な場合は管理画面等で screenedAt を消してから呼び直す。
+    const claim = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref)
+      if (!snap.exists) return { state: 'not_found' }
+      const data = snap.data()
+      if (data.screenedAt) return { state: 'already_screened', verdict: data.screeningVerdict || null }
+      if (data.status !== 'pending_review') return { state: 'already_decided' }
+      tx.update(ref, { screenedAt: FieldValue.serverTimestamp() })
+      return { state: 'claimed', data }
     })
 
-    const db = getDb()
+    if (claim.state === 'not_found') {
+      return res.status(404).json({ error: 'listing_not_found' })
+    }
+    if (claim.state !== 'claimed') {
+      return res.status(200).json({ verdict: claim.verdict || null, skipped: claim.state })
+    }
 
-    const ref = db.collection('listingRequests').doc(listingId)
+    const listing = claim.data
+    const companyName = listing.companyName || ''
+    const jobTitle = listing.jobTitle || ''
+    const areaLabel = listing.areaId || listing.prefId || listing.regionId || ''
+
+    const { verdict, reason } = await runAiScreening({
+      companyName,
+      businessDescription: listing.businessDescription,
+      jobTitle,
+      workLocation: listing.workLocation,
+      jobDescription: listing.jobDescription,
+      benefits: listing.benefits,
+      qualifications: listing.qualifications,
+      requirements: listing.requirements,
+    })
 
     if (verdict === 'ok') {
       // 確認と更新を同時に行う。すでに人が判断済みの申込は上書きしない。有料プランは自動承認しない
@@ -136,8 +165,11 @@ export default async function handler(req, res) {
         if (!snap.exists) return 'not_found'
         const data = snap.data()
         if (data.status !== 'pending_review') return 'already_decided'
-        if (data.plan !== 'free') return 'paid_plan'
-        tx.update(ref, { status: 'approved' })
+        if (data.plan !== 'free') {
+          tx.update(ref, { screeningVerdict: verdict })
+          return 'paid_plan'
+        }
+        tx.update(ref, { status: 'approved', approvedAt: new Date(), screeningVerdict: verdict })
         return 'approved'
       })
       if (result === 'paid_plan') {
@@ -149,11 +181,21 @@ export default async function handler(req, res) {
     } else if (verdict === 'ng') {
       await db.runTransaction(async (tx) => {
         const snap = await tx.get(ref)
-        if (snap.exists && snap.data().status === 'pending_review') tx.update(ref, { status: 'rejected' })
+        if (snap.exists && snap.data().status === 'pending_review') {
+          tx.update(ref, {
+            status: 'rejected',
+            screeningVerdict: verdict,
+            // 却下時は有料枠を手放す
+            slotReserved: false,
+            slotReleasedAt: new Date(),
+            slotReleaseReason: 'rejected',
+          })
+        }
       })
       await sendLineNotification(req, { type: 'ng_flag', listingId, companyName, jobTitle, areaLabel, reason })
     } else {
       // gray: statusはpending_reviewのまま、LINEで人力判断を仰ぐ
+      await ref.update({ screeningVerdict: verdict })
       await sendLineNotification(req, { type: 'gray_flag', listingId, companyName, jobTitle, areaLabel, reason })
     }
 
