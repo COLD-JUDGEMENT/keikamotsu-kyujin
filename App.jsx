@@ -26,6 +26,7 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-3：モックアップのデザイン反映（第4段階）。黒×ガラス×静かな光、有料枠は小さなPRのみ、カード比較項目の標準表示、検索・フィルター、企業向けご案内・特商法雛形・404/ゼロ件表示
 // v2026.12.22-4：計測実装（第5段階）。一覧表示・詳細閲覧・電話/メールクリックを api/track-event へ送信（同一セッション短時間の重複は抑制）。月次報告書の土台
 // v2026.12.22-5：モックアップ寄せデザイン作り直し（第6段階）。ヒーロー＋検索中心の骨組み、47都道府県タイルマップ（件数で光る・沖縄別枠）、余白とガラス質感の統一。機能・計測・課金ロジックは無変更
+// v2026.12.22-6：第6段階修正。タイルマップを14列×9行の横長・コンパクト配置に作り直し（列島の形が読める・左上の空白解消）、ヒーローの空白を詰め、カード金額をカンマ＋円表記に整形、比較項目の強調は単価のみに統一
 const APP_VERSION = 'v2026.12.22-5'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
@@ -515,23 +516,18 @@ const regionColors = {
 
 // ===== 47都道府県タイルマップ配置（[列, 行]。沖縄は左上の別枠） =====
 const TILE_POS = {
-  okinawa: [0, 0],
-  hokkaido: [11, 0],
-  aomori: [10, 1],
-  akita: [9, 2], iwate: [10, 2],
-  yamagata: [9, 3], miyagi: [10, 3],
-  ishikawa: [6, 4], toyama: [7, 4], niigata: [8, 4], fukushima: [10, 4],
-  fukui: [5, 5], nagano: [8, 5], gunma: [9, 5], tochigi: [10, 5], ibaraki: [11, 5],
-  hyogo: [4, 6], kyoto: [5, 6], shiga: [6, 6], gifu: [7, 6], yamanashi: [9, 6], saitama: [10, 6], chiba: [11, 6],
-  yamaguchi: [1, 7], hiroshima: [2, 7], okayama: [3, 7], osaka: [5, 7], nara: [6, 7], aichi: [7, 7], shizuoka: [8, 7], kanagawa: [9, 7], tokyo: [10, 7],
-  saga: [0, 8], fukuoka: [1, 8], ehime: [2, 8], kagawa: [3, 8], tokushima: [4, 8], wakayama: [5, 8], mie: [7, 8],
-  nagasaki: [0, 9], oita: [1, 9], kochi: [3, 9],
-  kumamoto: [0, 10], miyazaki: [1, 10],
-  kagoshima: [0, 11],
-  shimane: [2, 6], tottori: [3, 6],
+  okinawa: [0, 0], hokkaido: [13, 0],
+  akita: [11, 1], aomori: [12, 1], iwate: [13, 1],
+  ishikawa: [7, 2], toyama: [8, 2], niigata: [9, 2], yamagata: [11, 2], miyagi: [12, 2],
+  fukui: [6, 3], gifu: [8, 3], nagano: [9, 3], gunma: [10, 3], tochigi: [11, 3], fukushima: [12, 3], ibaraki: [13, 3],
+  shimane: [3, 4], tottori: [4, 4], hyogo: [5, 4], kyoto: [6, 4], shiga: [7, 4], yamanashi: [10, 4], saitama: [11, 4], chiba: [13, 4],
+  yamaguchi: [2, 5], hiroshima: [3, 5], okayama: [4, 5], osaka: [6, 5], nara: [7, 5], mie: [8, 5], aichi: [9, 5], shizuoka: [10, 5], kanagawa: [11, 5], tokyo: [12, 5],
+  saga: [0, 6], fukuoka: [1, 6], oita: [2, 6], ehime: [3, 6], kagawa: [4, 6], tokushima: [5, 6], wakayama: [6, 6],
+  nagasaki: [0, 7], kumamoto: [1, 7], miyazaki: [2, 7], kochi: [4, 7],
+  kagoshima: [1, 8],
 }
-const TILE_COLS = 12
-const TILE_ROWS = 12
+const TILE_COLS = 14
+const TILE_ROWS = 9
 const shortPrefName = (name) => name === '北海道' ? '北海道' : name.replace(/[都府県]$/, '')
 
 // ===== スタイル =====
@@ -751,26 +747,26 @@ button.kk-chip { font-family: inherit; color: inherit; }
 /* ===== 第6段階: モックアップ寄せ（ヒーロー中心・タイルマップ・余白と光） ===== */
 .kk-app { max-width: 1180px; background: radial-gradient(900px 420px at 50% -60px, rgba(56,189,248,.14), transparent 65%), radial-gradient(700px 500px at 100% 30%, rgba(56,189,248,.05), transparent 60%), #05080e; }
 .kk-nav { border-bottom: 1px solid rgba(125,211,252,.10); padding: 14px 24px; }
-.kk-hero { text-align: center; padding: 72px 24px 44px; position: relative; }
+.kk-hero { text-align: center; padding: 38px 24px 26px; position: relative; }
 .kk-hero::after { content: ''; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(560px, 80%); height: 1px; background: linear-gradient(90deg, transparent, rgba(125,211,252,.55), transparent); }
 .kk-hero-compact { padding: 30px 24px 24px; }
-.kk-hero .kk-site-name { font-size: 46px; letter-spacing: 8px; font-weight: 700; }
+.kk-hero .kk-site-name { font-size: 42px; letter-spacing: 8px; font-weight: 700; }
 .kk-hero-compact .kk-site-name { font-size: 26px; letter-spacing: 4px; }
-.kk-hero .kk-site-sub { font-size: 13px; letter-spacing: 3px; margin-top: 14px; color: #a8bdd6; }
-.kk-hero-search { max-width: 640px; margin: 34px auto 0; }
+.kk-hero .kk-site-sub { font-size: 13px; letter-spacing: 3px; margin-top: 8px; color: #a8bdd6; }
+.kk-hero-search { max-width: 640px; margin: 20px auto 0; }
 .kk-hero-compact .kk-hero-search { margin-top: 18px; }
 .kk-hero-search .kk-search-input { border-radius: 999px; padding: 14px 22px; background: rgba(255,255,255,.045); backdrop-filter: blur(8px); }
 .kk-hero-search .kk-btn-search { border-radius: 999px; padding: 14px 30px; }
-.kk-hero-note { margin-top: 16px; font-size: 11px; letter-spacing: 2px; color: #6d84a0; }
+.kk-hero-note { margin-top: 10px; font-size: 11px; letter-spacing: 2px; color: #6d84a0; }
 .kk-carryflow-bar { border-bottom: none; padding: 10px 12px 2px; font-size: 11px; opacity: .75; }
-.kk-premium-ad { margin: 28px 24px 6px; padding: 26px 20px 20px; border-radius: 20px; backdrop-filter: blur(10px); }
+.kk-premium-ad { margin: 18px 24px 4px; padding: 18px 20px 14px; border-radius: 20px; backdrop-filter: blur(10px); }
 .kk-premium-company { font-size: 26px; letter-spacing: 2px; }
-.kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 40px 24px; border-bottom: 1px solid rgba(125,211,252,.08); }
-.kk-section-title { font-size: 18px; letter-spacing: 3px; margin-bottom: 22px; }
+.kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 28px 24px; border-bottom: 1px solid rgba(125,211,252,.08); }
+.kk-section-title { font-size: 18px; letter-spacing: 3px; margin-bottom: 16px; }
 .kk-section-title::before { content: ''; width: 26px; height: 1px; background: linear-gradient(90deg, rgba(125,211,252,.9), transparent); flex: 0 0 auto; }
-.kk-tilemap-wrap { max-width: 760px; margin: 0 auto 26px; padding: 26px 22px 18px; border: 1px solid rgba(125,211,252,.14); border-radius: 22px; background: linear-gradient(160deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); backdrop-filter: blur(10px); }
-.kk-tilemap { display: grid; gap: 5px; }
-.kk-tile { aspect-ratio: 1; border-radius: 9px; border: 1px solid rgba(148,163,184,.16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; min-width: 0; transition: transform .12s, border-color .12s, box-shadow .12s; padding: 2px 0; }
+.kk-tilemap-wrap { max-width: 940px; margin: 0 auto 20px; padding: 18px 20px 12px; border: 1px solid rgba(125,211,252,.14); border-radius: 22px; background: linear-gradient(160deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); backdrop-filter: blur(10px); }
+.kk-tilemap { display: grid; gap: 4px; }
+.kk-tile { aspect-ratio: 1.28; border-radius: 9px; border: 1px solid rgba(148,163,184,.16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; min-width: 0; transition: transform .12s, border-color .12s, box-shadow .12s; padding: 2px 0; }
 .kk-tile:hover { transform: translateY(-2px); border-color: rgba(165,227,255,.85); }
 .kk-tile-name { font-size: 11px; font-weight: 600; color: #d7e5f4; line-height: 1.15; white-space: nowrap; }
 .kk-tile-count { font-size: 10px; font-weight: 700; color: #a5e3ff; line-height: 1.1; }
@@ -778,10 +774,10 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-tile-zero .kk-tile-count { color: #4b5d75; font-weight: 400; }
 .kk-tile-selected { border-color: rgba(165,227,255,.95) !important; box-shadow: 0 0 0 1px rgba(125,211,252,.6), 0 0 16px rgba(56,189,248,.35); }
 .kk-tile-okinawa { border-style: dashed; border-color: rgba(148,163,184,.45); }
-.kk-tilemap-caption { margin-top: 14px; font-size: 11px; letter-spacing: 1px; color: #71869f; text-align: center; }
-.kk-region-list { max-width: 760px; margin: 0 auto 12px; gap: 8px; }
+.kk-tilemap-caption { margin-top: 10px; font-size: 11px; letter-spacing: 1px; color: #71869f; text-align: center; }
+.kk-region-list { max-width: 940px; margin: 0 auto 12px; gap: 8px; }
 .kk-region-item { border-radius: 999px; padding: 9px 16px; background: rgba(255,255,255,.025); }
-.kk-pref-panel { max-width: 760px; margin: 10px auto 0; border-radius: 18px; padding: 18px; }
+.kk-pref-panel { max-width: 940px; margin: 10px auto 0; border-radius: 18px; padding: 18px; }
 .kk-job-grid { gap: 16px; }
 .kk-jc { border-radius: 20px; padding: 22px; gap: 12px; background: linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,.015)); backdrop-filter: blur(8px); }
 .kk-jc-title { font-size: 17px; letter-spacing: .5px; }
@@ -799,7 +795,7 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-admin-card { border-radius: 16px; padding: 18px; }
 .kk-footer { padding: 36px 16px 44px; }
 @media (max-width: 600px) {
-  .kk-hero { padding: 44px 16px 32px; }
+  .kk-hero { padding: 30px 16px 22px; }
   .kk-hero .kk-site-name { font-size: 27px; letter-spacing: 3px; }
   .kk-hero .kk-site-sub { letter-spacing: 1px; }
   .kk-premium-ad { margin: 20px 14px 4px; padding: 20px 14px 16px; }
@@ -807,7 +803,7 @@ button.kk-chip { font-family: inherit; color: inherit; }
   .kk-tilemap-wrap { padding: 16px 10px 12px; border-radius: 16px; }
   .kk-tilemap { gap: 3px; }
   .kk-tile { border-radius: 6px; }
-  .kk-tile-name { font-size: 8px; }
+  .kk-tile-name { font-size: 8px; letter-spacing: -0.5px; }
   .kk-tile-count { font-size: 8px; }
   .kk-jc { padding: 18px; }
   .kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { margin: 14px; padding: 22px 16px; }
@@ -1075,6 +1071,16 @@ const emptyListingForm = {
   plan: 'free', agree: false, agreeRules: false, agreeSlotRelease: false,
 }
 
+// 金額表示の整形（表示のみ。純粋な数字／数字＋円だけカンマ区切り＋円にし、文章はそのまま）
+const formatMoneyText = (value) => {
+  if (value === null || value === undefined) return value
+  const text = String(value).trim()
+  const m = text.match(/^([0-9][0-9,]*)\s*円?$/)
+  if (!m) return value
+  const num = Number(m[1].replace(/,/g, ''))
+  return Number.isFinite(num) ? `${num.toLocaleString('ja-JP')}円` : value
+}
+
 const VEHICLE_TAG_LABELS = { own_required: '車両持込み可', rental_available: '車両貸与あり', either: '車両持込み・貸与どちらも可' }
 
 // 求人カード（新着案件・都道府県別／エリア別の一覧で共通）。書かれていない項目は出さない
@@ -1085,9 +1091,9 @@ function JobCard({ job, onOpen }) {
     .filter(Boolean).join('・')
   // 比較項目はカード上部に標準表示（データがある項目のみ）。有料/無料ラベルは出さず、小さなPRのみ
   const cells = [
-    { label: '単価・報酬', value: job.payRate },
-    { label: '月収例', value: job.monthlyIncomeExample },
-    { label: '日当保証', value: job.dailyGuarantee },
+    { label: '単価・報酬', value: formatMoneyText(job.payRate), main: true },
+    { label: '月収例', value: formatMoneyText(job.monthlyIncomeExample) },
+    { label: '日当保証', value: formatMoneyText(job.dailyGuarantee) },
     { label: '支払条件', value: paymentTermsText },
     { label: '車両条件', value: VEHICLE_CONDITION_LABELS[job.vehicleCondition] || job.vehicleConditionDetail },
     { label: 'ロイヤリティ', value: job.hasRoyalty === 'yes' ? 'あり' : job.hasRoyalty === 'no' ? 'なし' : '' },
@@ -1107,8 +1113,8 @@ function JobCard({ job, onOpen }) {
       <div className="kk-jc-area">{formatListingArea(job) || '未記載'}</div>
       {cells.length > 0 && (
         <div className="kk-jc-cells">
-          {cells.map((c, i) => (
-            <div key={c.label} className={`kk-jc-cell ${i === 0 ? 'kk-jc-cell-main' : ''}`}>
+          {cells.map((c) => (
+            <div key={c.label} className={`kk-jc-cell ${c.main ? 'kk-jc-cell-main' : ''}`}>
               <div className="kk-jc-cell-label">{c.label}</div>
               <div className="kk-jc-cell-value">{c.value}</div>
             </div>
@@ -2052,8 +2058,8 @@ export default function App() {
               {premiumJob.jobTitle && <div className="kk-premium-jobtitle">{premiumJob.jobTitle}</div>}
               <div className="kk-premium-highlights">
                 <span className="kk-premium-chip">{formatListingArea(premiumJob) || getAreaLabel(premiumJob)}</span>
-                {premiumJob.payRate && <span className="kk-premium-chip kk-premium-chip-pay">{premiumJob.payRate}</span>}
-                {premiumJob.dailyGuarantee && <span className="kk-premium-chip">日当保証 {premiumJob.dailyGuarantee}</span>}
+                {premiumJob.payRate && <span className="kk-premium-chip kk-premium-chip-pay">{formatMoneyText(premiumJob.payRate)}</span>}
+                {premiumJob.dailyGuarantee && <span className="kk-premium-chip">日当保証 {formatMoneyText(premiumJob.dailyGuarantee)}</span>}
               </div>
               <div className="kk-premium-desc">詳しく見る</div>
             </div>
@@ -2257,9 +2263,9 @@ export default function App() {
 
             {(() => {
               const summary = [
-                { label: '単価・報酬', value: selectedJob.payRate },
-                { label: '月収例', value: selectedJob.monthlyIncomeExample },
-                { label: '日当保証', value: selectedJob.dailyGuarantee },
+                { label: '単価・報酬', value: formatMoneyText(selectedJob.payRate) },
+                { label: '月収例', value: formatMoneyText(selectedJob.monthlyIncomeExample) },
+                { label: '日当保証', value: formatMoneyText(selectedJob.dailyGuarantee) },
                 { label: '支払条件', value: (selectedJob.paymentTermsList||[]).map(id => PAYMENT_TERMS_OPTIONS.find(o=>o.id===id)?.label).filter(Boolean).join('・') || selectedJob.paymentTermsOther },
                 { label: '車両条件', value: VEHICLE_CONDITION_LABELS[selectedJob.vehicleCondition] || selectedJob.vehicleConditionDetail },
                 { label: 'ロイヤリティ', value: selectedJob.hasRoyalty === 'yes' ? 'あり' : selectedJob.hasRoyalty === 'no' ? 'なし' : '' },
