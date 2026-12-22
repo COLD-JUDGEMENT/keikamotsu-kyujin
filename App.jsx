@@ -24,7 +24,8 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-1：管理画面の却下を api/reject-listing 経由に変更（Stripeの解約・返金と合わせて処理。D-028）。返金済み（refunded）の表示ラベル追加と公開表示・承認からの除外
 // v2026.12.22-2：新課金ルール（第3段階）。申込時課金を廃止し承認後に決済リンク発行、枠の申込時確保と解放条件への同意チェック追加、企業マイページ新設、未払い・掲載開始日前の非表示
 // v2026.12.22-3：モックアップのデザイン反映（第4段階）。黒×ガラス×静かな光、有料枠は小さなPRのみ、カード比較項目の標準表示、検索・フィルター、企業向けご案内・特商法雛形・404/ゼロ件表示
-const APP_VERSION = 'v2026.12.22-3'
+// v2026.12.22-4：計測実装（第5段階）。一覧表示・詳細閲覧・電話/メールクリックを api/track-event へ送信（同一セッション短時間の重複は抑制）。月次報告書の土台
+const APP_VERSION = 'v2026.12.22-4'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
@@ -400,6 +401,9 @@ IPアドレス、アクセスログ、端末・ブラウザに関する情報、
 4. お問い合わせ情報
 利用者が問い合わせフォーム等から送信した氏名、連絡先、本文その他の情報。
 
+5. 求人の閲覧・連絡に関する統計情報
+求人一覧・求人詳細の表示回数、電話・メールボタンのクリック回数を、個人を識別できない集計値として記録します。IPアドレスや端末情報をこの統計と結び付けて保存することはありません。
+
 第3条（利用目的）
 
 当サイトは、取得した情報を次の目的で利用します。
@@ -409,6 +413,7 @@ IPアドレス、アクセスログ、端末・ブラウザに関する情報、
 4. 規約違反、不適切な求人、詐欺等の不正利用、スパム・不正アクセスの防止・検知・対応
 5. システム障害対応、セキュリティ維持およびサービスの安定運用
 6. 法令に基づく対応
+7. 掲載事業者への掲載実績の報告（閲覧・連絡回数の集計）およびサービス改善
 
 第4条（保存期間および削除）
 
@@ -863,6 +868,75 @@ const isPublicListing = (j) => {
   }
   return true
 }
+// ===== 計測（第5段階。月次報告書の土台） =====
+// 一覧表示 list_view / 詳細閲覧 detail_view / 電話クリック phone_click /
+// メールクリック mail_click を api/track-event へ送る。個人情報は送らない。
+// 同一セッションでの短時間の重複はここで抑制する（閲覧系30分・クリック系60秒）。
+// 一覧表示はカードごとに溜めてバッチ送信し、リクエスト数を抑える。
+const TRACK_DEDUPE_MS = { list_view: 30 * 60 * 1000, detail_view: 30 * 60 * 1000, phone_click: 60 * 1000, mail_click: 60 * 1000 }
+const trackLastSentAt = new Map()
+const trackListViewQueue = []
+let trackFlushTimer = null
+
+const sendTrackEvents = (events) => {
+  if (events.length === 0) return
+  try {
+    fetch('/api/track-event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events }),
+      keepalive: true,
+    }).catch(() => {})
+  } catch { /* 計測失敗で操作を止めない */ }
+}
+
+const trackEvent = (listingId, type) => {
+  if (!listingId || !TRACK_DEDUPE_MS[type]) return
+  const key = `${listingId}:${type}`
+  const now = Date.now()
+  if (now - (trackLastSentAt.get(key) || 0) < TRACK_DEDUPE_MS[type]) return
+  trackLastSentAt.set(key, now)
+  if (type === 'list_view') {
+    trackListViewQueue.push({ listingId, type })
+    if (!trackFlushTimer) {
+      trackFlushTimer = setTimeout(() => {
+        trackFlushTimer = null
+        sendTrackEvents(trackListViewQueue.splice(0, 20))
+        if (trackListViewQueue.length > 0) trackEventFlushAgain()
+      }, 1500)
+    }
+    return
+  }
+  sendTrackEvents([{ listingId, type }])
+}
+const trackEventFlushAgain = () => {
+  if (trackFlushTimer) return
+  trackFlushTimer = setTimeout(() => {
+    trackFlushTimer = null
+    sendTrackEvents(trackListViewQueue.splice(0, 20))
+    if (trackListViewQueue.length > 0) trackEventFlushAgain()
+  }, 500)
+}
+
+// カード／バナーが画面に半分以上入ったら一覧表示として1回数える
+const trackObservedIds = new Set()
+const observeListView = (el, listingId) => {
+  if (!el || !listingId || trackObservedIds.has(listingId)) return
+  if (typeof IntersectionObserver === 'undefined') {
+    trackObservedIds.add(listingId)
+    trackEvent(listingId, 'list_view')
+    return
+  }
+  trackObservedIds.add(listingId)
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some(e => e.isIntersecting)) {
+      observer.disconnect()
+      trackEvent(listingId, 'list_view')
+    }
+  }, { threshold: 0.5 })
+  observer.observe(el)
+}
+
 const JOB_TYPE_LABELS = { commission: '業務委託', spot: 'スポット', contract: '契約社員', employee: '社員', other: 'その他' }
 const VEHICLE_CONDITION_LABELS = { own_required: '持込み可', rental_available: '貸与あり', either: 'どちらでも可' }
 const PAYMENT_TERMS_LABELS = { end_of_month_next: '月末締め翌月末払い', end_of_month_next_next: '月末締め翌々月末払い', weekly: '週払い', daily: '日払い', other: 'その他' }
@@ -935,7 +1009,7 @@ function JobCard({ job, onOpen }) {
   const jobTypeTags = (job.jobTypes || []).map(id => id === 'other' ? (job.jobTypeOther || 'その他') : JOB_TYPE_OPTIONS.find(o => o.id === id)?.label).filter(Boolean)
   const tags = [...jobTypeTags, ...(VEHICLE_TAG_LABELS[job.vehicleCondition] ? [VEHICLE_TAG_LABELS[job.vehicleCondition]] : [])]
   return (
-    <div className={`kk-jc ${job.plan !== 'free' ? 'kk-paid-glow' : ''}`} onClick={() => onOpen(job)}>
+    <div className={`kk-jc ${job.plan !== 'free' ? 'kk-paid-glow' : ''}`} ref={el => observeListView(el, job.id)} onClick={() => onOpen(job)}>
       <div className="kk-jc-head">
         <div>
           <div className="kk-jc-title">{job.jobTitle || job.companyName}</div>
@@ -1305,6 +1379,7 @@ export default function App() {
 
   // 求人詳細ページを開く
   const openJobDetail = (job) => {
+    trackEvent(job.id, 'detail_view')
     setSelectedJob(job)
     setView('jobDetail')
     window.scrollTo(0, 0)
@@ -1869,7 +1944,7 @@ export default function App() {
           const premiumJob = publicListings.find(j => j.plan === 'premium')
           if (!premiumJob) return null
           return (
-            <div className="kk-premium-ad kk-paid-glow" onClick={()=>openJobDetail(premiumJob)}>
+            <div className="kk-premium-ad kk-paid-glow" ref={el => observeListView(el, premiumJob.id)} onClick={()=>openJobDetail(premiumJob)}>
               <div className="kk-premium-label">トップ特別広告（全国1社限定） <span className="kk-pr">PR</span></div>
               <div className="kk-premium-company">{premiumJob.companyName}</div>
               {premiumJob.jobTitle && <div className="kk-premium-jobtitle">{premiumJob.jobTitle}</div>}
@@ -2146,8 +2221,8 @@ export default function App() {
             <div className="kk-form-section-title">応募について</div>
             <p className="kk-detail-text">この求人にご興味のある方は、以下より企業へ直接お問い合わせください。</p>
             <div className="kk-jobdetail-contact">
-              {selectedJob.phone && <a className="kk-btn-post" href={`tel:${selectedJob.phone}`}>電話で問い合わせる（{selectedJob.phone}）</a>}
-              {selectedJob.email && <a className="kk-btn-post kk-btn-post-outline" href={`mailto:${selectedJob.email}?subject=${encodeURIComponent('【軽貨物求人.com】'+(selectedJob.jobTitle||'求人')+'について')}`}>メールで問い合わせる</a>}
+              {selectedJob.phone && <a className="kk-btn-post" href={`tel:${selectedJob.phone}`} onClick={() => trackEvent(selectedJob.id, 'phone_click')}>電話で問い合わせる（{selectedJob.phone}）</a>}
+              {selectedJob.email && <a className="kk-btn-post kk-btn-post-outline" href={`mailto:${selectedJob.email}?subject=${encodeURIComponent('【軽貨物求人.com】'+(selectedJob.jobTitle||'求人')+'について')}`} onClick={() => trackEvent(selectedJob.id, 'mail_click')}>メールで問い合わせる</a>}
             </div>
           </section>
         )}
