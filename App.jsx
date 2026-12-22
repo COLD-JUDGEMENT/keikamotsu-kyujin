@@ -27,7 +27,8 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-4：計測実装（第5段階）。一覧表示・詳細閲覧・電話/メールクリックを api/track-event へ送信（同一セッション短時間の重複は抑制）。月次報告書の土台
 // v2026.12.22-5：モックアップ寄せデザイン作り直し（第6段階）。ヒーロー＋検索中心の骨組み、47都道府県タイルマップ（件数で光る・沖縄別枠）、余白とガラス質感の統一。機能・計測・課金ロジックは無変更
 // v2026.12.22-6：第6段階修正。タイルマップを14列×9行の横長・コンパクト配置に作り直し（列島の形が読める・左上の空白解消）、ヒーローの空白を詰め、カード金額をカンマ＋円表記に整形、比較項目の強調は単価のみに統一
-const APP_VERSION = 'v2026.12.22-5'
+// v2026.12.22-7：第7段階。トップ画面をモックアップのヒーローに合わせて作り直し（ロゴ＋メニューのナビ、大きな見出し、夜の高速と軽バンの背景、キーワード＋全国セレクタ＋検索するボタン、統計行、PRトップ特別広告は金色の縁）
+const APP_VERSION = 'v2026.12.22-7'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
@@ -808,6 +809,97 @@ button.kk-chip { font-family: inherit; color: inherit; }
   .kk-jc { padding: 18px; }
   .kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { margin: 14px; padding: 22px 16px; }
 }
+
+/* ===== 第7段階: モックアップのヒーロー（夜の高速と軽バン） ===== */
+.kk-nav { padding: 16px 28px; background: rgba(4,8,15,.92); }
+.kk-logo { background: none; border: none; cursor: pointer; font-family: inherit; text-align: left; padding: 0; line-height: 1.15; }
+.kk-logo-main { font-size: 21px; font-weight: 800; letter-spacing: 1px; color: #f2f7ff; }
+.kk-logo-main .kk-logo-com { color: #22d3ee; }
+.kk-logo-sub { display: block; font-size: 8.5px; letter-spacing: 4px; color: #7e92ad; margin-top: 2px; }
+.kk-nav-links { align-items: center; gap: 26px; }
+.kk-nav-links a { font-size: 13.5px; font-weight: 600; color: #dbe7f5; }
+.kk-nav-links a:hover { color: #22d3ee; }
+.kk-btn-post { background: linear-gradient(135deg, #0284c7, #2563eb); border: none; border-radius: 10px; padding: 11px 20px; font-size: 13.5px; font-weight: 700; color: #fff; box-shadow: 0 4px 18px rgba(37,99,235,.35); }
+.kk-btn-post:hover { box-shadow: 0 4px 24px rgba(37,99,235,.55); }
+.kk-btn-post-outline { background: rgba(255,255,255,.03); color: #a5e3ff; border: 1px solid rgba(125,211,252,.45); box-shadow: none; }
+
+.kk-hero { text-align: left; padding: 64px 56px 44px; overflow: hidden; isolation: isolate; background: linear-gradient(180deg, #020610 0%, #04101f 55%, #030a16 100%); border-bottom: 1px solid rgba(125,211,252,.12); }
+.kk-hero::after { display: none; }
+.kk-hero-compact { padding: 40px 56px 34px; }
+.kk-hero-scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.kk-hero-scene::before { content: ''; position: absolute; inset: 0; background:
+  radial-gradient(1.5px 1.5px at 12% 18%, rgba(186,230,253,.9), transparent 60%),
+  radial-gradient(1px 1px at 28% 9%, rgba(186,230,253,.7), transparent 60%),
+  radial-gradient(1.5px 1.5px at 44% 22%, rgba(186,230,253,.55), transparent 60%),
+  radial-gradient(1px 1px at 58% 12%, rgba(186,230,253,.8), transparent 60%),
+  radial-gradient(2px 2px at 71% 20%, rgba(186,230,253,.65), transparent 60%),
+  radial-gradient(1px 1px at 83% 8%, rgba(186,230,253,.9), transparent 60%),
+  radial-gradient(1.5px 1.5px at 92% 26%, rgba(186,230,253,.6), transparent 60%),
+  radial-gradient(1px 1px at 36% 34%, rgba(186,230,253,.45), transparent 60%),
+  radial-gradient(1px 1px at 64% 38%, rgba(186,230,253,.4), transparent 60%),
+  radial-gradient(1.5px 1.5px at 6% 42%, rgba(186,230,253,.5), transparent 60%),
+  radial-gradient(520px 300px at 88% 78%, rgba(56,189,248,.20), transparent 65%),
+  radial-gradient(700px 380px at 12% 0%, rgba(14,116,144,.16), transparent 60%); }
+.kk-hero-scene::after { content: ''; position: absolute; left: -10%; right: -10%; bottom: -6%; height: 34%; clip-path: polygon(38% 0, 100% 22%, 100% 100%, 0 100%, 0 78%);
+  background:
+  repeating-linear-gradient(178deg, transparent 0 26px, rgba(125,211,252,.10) 26px 27px, transparent 27px 54px),
+  linear-gradient(100deg, transparent 30%, rgba(56,189,248,.16) 62%, rgba(186,230,253,.30) 82%, rgba(56,189,248,.10) 100%),
+  linear-gradient(180deg, rgba(15,35,58,.25), rgba(2,8,18,.92) 78%); }
+.kk-hero-trails { position: absolute; inset: 0; background:
+  linear-gradient(168deg, transparent 62%, rgba(34,211,238,.20) 63%, transparent 64.5%),
+  linear-gradient(172deg, transparent 72%, rgba(125,211,252,.26) 73%, transparent 74.5%),
+  linear-gradient(176deg, transparent 82%, rgba(186,230,253,.30) 83%, transparent 84.5%),
+  linear-gradient(160deg, transparent 48%, rgba(56,189,248,.10) 49%, transparent 50%); }
+.kk-hero-van { position: absolute; right: 3%; bottom: 9%; width: min(330px, 36%); z-index: 1; pointer-events: none; filter: drop-shadow(0 18px 28px rgba(0,0,0,.65)) drop-shadow(0 0 22px rgba(56,189,248,.22)); }
+.kk-hero-content { position: relative; z-index: 2; max-width: 760px; }
+.kk-hero-label { font-size: 12px; font-weight: 700; letter-spacing: 5px; color: #22d3ee; margin-bottom: 22px; }
+.kk-hero-title { font-size: clamp(34px, 5.2vw, 58px); font-weight: 800; line-height: 1.28; letter-spacing: 1px; color: #f6faff; text-shadow: 0 4px 30px rgba(0,0,0,.55); }
+.kk-hero-title .kk-hero-title-cyan { color: #22d3ee; text-shadow: 0 0 26px rgba(34,211,238,.45); }
+.kk-hero-compact .kk-hero-title { font-size: clamp(26px, 3.6vw, 38px); }
+.kk-hero-desc { margin-top: 22px; font-size: 15px; line-height: 1.95; color: #c9d9ec; max-width: 640px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
+.kk-hero-search { max-width: 720px; margin: 34px 0 0; gap: 0; background: rgba(6,16,30,.78); border: 1px solid rgba(125,211,252,.35); border-radius: 16px; padding: 8px; backdrop-filter: blur(10px); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.kk-hero-search .kk-search-input { border: none; border-radius: 10px; padding: 15px 18px; background: transparent; backdrop-filter: none; font-size: 14.5px; }
+.kk-hero-search .kk-search-input::placeholder { color: #7e97b3; }
+.kk-hero-search .kk-search-input:focus { box-shadow: none; }
+.kk-search-pref { flex: 0 0 auto; border: 1px solid rgba(148,163,184,.35); border-radius: 10px; background: rgba(255,255,255,.06); color: #eaf2fd; font-family: inherit; font-size: 14px; font-weight: 600; padding: 0 12px; margin-right: 8px; cursor: pointer; max-width: 150px; }
+.kk-search-pref option, .kk-search-pref optgroup { color: #111; }
+.kk-hero-search .kk-btn-search { border: none; border-radius: 10px; padding: 15px 34px; font-size: 15px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #06b6d4, #2563eb); box-shadow: 0 6px 22px rgba(37,99,235,.45); white-space: nowrap; }
+.kk-hero-search .kk-btn-search:hover { box-shadow: 0 6px 28px rgba(37,99,235,.65); }
+.kk-hero-stats { display: flex; gap: 54px; flex-wrap: wrap; margin-top: 40px; }
+.kk-hero-stat-num { font-size: 27px; font-weight: 800; color: #f6faff; letter-spacing: .5px; }
+.kk-hero-stat-label { font-size: 12px; color: #93aecd; margin-top: 5px; letter-spacing: .5px; }
+
+.kk-premium-gold { border: 1px solid rgba(251,191,36,.45) !important; background: linear-gradient(rgba(18,16,8,.94), rgba(18,16,8,.94)) padding-box, linear-gradient(120deg, rgba(251,191,36,.08), rgba(253,224,71,.65), rgba(251,191,36,.08)) border-box !important; background-size: 100% 100%, 220% 220% !important; box-shadow: 0 0 18px rgba(251,191,36,.14); text-align: left; }
+.kk-premium-gold .kk-premium-label { color: #fbbf24; font-weight: 700; }
+.kk-premium-gold .kk-pr { color: #fde68a; border-color: rgba(251,191,36,.5); }
+.kk-premium-gold .kk-premium-highlights { justify-content: flex-start; }
+.kk-premium-gold .kk-premium-chip-pay { border-color: rgba(251,191,36,.55); color: #fde68a; }
+.kk-premium-gold .kk-premium-desc { color: #fbbf24; }
+
+@media (max-width: 900px) {
+  .kk-hero { padding: 48px 28px 38px; }
+  .kk-hero-compact { padding: 34px 28px 30px; }
+  .kk-hero-van { width: 250px; opacity: .55; }
+  .kk-hero-stats { gap: 34px; }
+}
+@media (max-width: 600px) {
+  .kk-nav { flex-direction: row; padding: 12px 16px; }
+  .kk-nav-links { order: 3; width: 100%; gap: 16px; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
+  .kk-nav-links a { white-space: nowrap; font-size: 12.5px; }
+  .kk-logo-main { font-size: 17px; }
+  .kk-btn-post { padding: 9px 14px; font-size: 12.5px; }
+  .kk-hero { padding: 38px 20px 32px; }
+  .kk-hero-compact { padding: 28px 20px 26px; }
+  .kk-hero-label { font-size: 10px; letter-spacing: 3.5px; margin-bottom: 16px; }
+  .kk-hero-desc { font-size: 13.5px; margin-top: 16px; }
+  .kk-hero-van { width: 190px; right: -34px; bottom: 4%; opacity: .32; }
+  .kk-hero-search { flex-wrap: wrap; margin-top: 24px; }
+  .kk-hero-search .kk-search-input { flex: 1 1 100%; padding: 13px 14px; }
+  .kk-search-pref { flex: 1; max-width: none; padding: 12px; }
+  .kk-hero-search .kk-btn-search { flex: 1; padding: 13px 10px; }
+  .kk-hero-stats { gap: 22px 30px; margin-top: 30px; }
+  .kk-hero-stat-num { font-size: 21px; }
+}
 `
 
 // ===== 都道府県ID → {地方, 都道府県} 逆引きテーブル =====
@@ -1135,6 +1227,8 @@ export default function App() {
   const [selectedPref, setSelectedPref] = useState(null)
   const [searchText, setSearchText] = useState('')
   const [submittedSearch, setSubmittedSearch] = useState('')
+  const [searchPrefId, setSearchPrefId] = useState('') // ヒーロー検索の都道府県セレクタ（''=全国）
+  const [submittedPrefId, setSubmittedPrefId] = useState('')
   const [jobFilter, setJobFilter] = useState('all') // 一覧・検索の絞り込み
   const [view, setView] = useState('home') // 'home' | 'listing' | 'postForm'
   const [listingSelection, setListingSelection] = useState(null) // { region, pref, area }
@@ -1403,10 +1497,12 @@ export default function App() {
   }
 
   // 検索: 都道府県・エリア名、会社名、求人タイトル、仕事内容などのキーワードで絞り込む
-  const searchJobs = (keyword) => {
+  const searchJobs = (keyword, prefId = '') => {
     const kw = keyword.trim().toLowerCase()
-    if (!kw) return []
+    if (!kw && !prefId) return []
     return publicListings.filter(j => {
+      if (prefId && !listingInPref(j, prefId)) return false
+      if (!kw) return true
       const areaNames = [
         ...getListingPrefIds(j).map(id => prefLookup[id]?.pref.name || ''),
         ...getListingPrefIds(j).map(id => prefLookup[id]?.region.name || ''),
@@ -1423,6 +1519,7 @@ export default function App() {
   }
   const handleSearch = () => {
     setSubmittedSearch(searchText)
+    setSubmittedPrefId(searchPrefId)
     setJobFilter('all')
     setView('search')
   }
@@ -2019,32 +2116,92 @@ export default function App() {
       <style>{styles}</style>
       <div className="kk-app">
 
-        {/* ① ナビ（細く） */}
+        {/* ① ナビ（モックアップ: 左ロゴ、右メニュー＋求人を掲載する） */}
         <nav className="kk-nav">
+          <button className="kk-logo" onClick={()=>{ setView('home'); window.scrollTo(0, 0) }} aria-label="軽貨物求人.com トップへ">
+            <span className="kk-logo-main">軽貨物求人<span className="kk-logo-com">.com</span></span>
+            <span className="kk-logo-sub">KEI-KAMOTSU JOBS</span>
+          </button>
           <div className="kk-nav-links">
-            <a href="#area" onClick={(e)=>{e.preventDefault(); scrollToSection('area')}}>エリアから探す</a>
-            <a href="#jobs" onClick={(e)=>{e.preventDefault(); scrollToSection('jobs')}}>新着案件</a>
-            <a href="#guide" onClick={(e)=>{e.preventDefault(); openGuide()}}>掲載のご案内</a>
+            <a href="#top" onClick={(e)=>{e.preventDefault(); setView('home'); window.scrollTo(0, 0)}}>トップ</a>
+            <a href="#area" onClick={(e)=>{e.preventDefault(); scrollToSection('area')}}>求人を探す</a>
+            <a href="#guide" onClick={(e)=>{e.preventDefault(); openGuide()}}>掲載プラン</a>
+            <a href="#mypage" onClick={(e)=>{e.preventDefault(); if (mypageToken) { setView('mypage'); window.scrollTo(0, 0) } else { alert('マイページは、掲載申込の完了時に発行される専用リンクから開けます。リンクを失くした場合は運営までお問い合わせください。') }}}>マイページ</a>
+            <a href="?admin=1" onClick={(e)=>{e.preventDefault(); setView('admin'); window.scrollTo(0, 0)}}>管理画面</a>
+            <button className="kk-btn-post" onClick={()=>openPostForm()}>求人を掲載する</button>
           </div>
-          <button className="kk-btn-post" onClick={()=>openPostForm()}>案件を掲載する</button>
         </nav>
 
-        {/* ② ヒーロー（サイト名・キャッチ・検索を中心に。ホーム以外はコンパクト） */}
+        {/* ② ヒーロー（モックアップ: 夜の高速と軽バン、大きな見出し、検索バー、統計行） */}
         <header className={`kk-hero ${view !== 'home' ? 'kk-hero-compact' : ''}`}>
-          <h1 className="kk-site-name">軽貨物求人.com</h1>
-          <p className="kk-site-sub">全国の軽貨物案件を、エリアの光から探す</p>
-          <div className="kk-search-box kk-hero-search">
-            <input
-              type="text"
-              placeholder="都道府県・エリア・キーワードで検索..."
-              value={searchText}
-              onChange={e => setSearchText(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') handleSearch() }}
-              className="kk-search-input"
-            />
-            <button className="kk-btn-search" onClick={handleSearch}>検索</button>
+          <div className="kk-hero-scene" aria-hidden="true"><div className="kk-hero-trails"></div></div>
+          <svg className="kk-hero-van" viewBox="0 0 340 150" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="kkVanBody" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#f8fafc" />
+                <stop offset="55%" stopColor="#dbe7f3" />
+                <stop offset="100%" stopColor="#93aecd" />
+              </linearGradient>
+              <linearGradient id="kkVanGlass" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#164e63" />
+                <stop offset="100%" stopColor="#0b2536" />
+              </linearGradient>
+            </defs>
+            <ellipse cx="172" cy="138" rx="150" ry="8" fill="rgba(56,189,248,.20)" />
+            <path d="M18 118 L20 44 Q21 30 36 29 L196 26 Q214 26 228 38 L282 66 Q306 74 318 88 Q326 97 325 108 L324 118 Q323 126 314 126 L292 126 A30 30 0 0 0 232 126 L112 126 A30 30 0 0 0 52 126 L28 126 Q18 126 18 118 Z" fill="url(#kkVanBody)" />
+            <path d="M34 44 Q35 38 42 38 L118 37 L118 72 L34 72 Z" fill="url(#kkVanGlass)" opacity=".92" />
+            <path d="M128 37 L190 36 Q202 36 212 44 L238 62 L128 62 Z" fill="url(#kkVanGlass)" opacity=".92" />
+            <path d="M246 66 L284 78 Q298 83 306 92 L246 92 Z" fill="url(#kkVanGlass)" opacity=".85" />
+            <rect x="34" y="80" width="84" height="5" rx="2.5" fill="rgba(14,116,144,.35)" />
+            <rect x="128" y="70" width="4" height="42" rx="2" fill="rgba(100,116,139,.45)" />
+            <path d="M20 104 L324 100 L324 112 L20 116 Z" fill="rgba(56,189,248,.20)" />
+            <ellipse cx="316" cy="102" rx="9" ry="5" fill="#fef9c3" />
+            <ellipse cx="24" cy="104" rx="5" ry="7" fill="#fda4af" />
+            <circle cx="82" cy="126" r="21" fill="#0b1220" />
+            <circle cx="82" cy="126" r="10" fill="#cbd5e1" />
+            <circle cx="262" cy="126" r="21" fill="#0b1220" />
+            <circle cx="262" cy="126" r="10" fill="#cbd5e1" />
+          </svg>
+          <div className="kk-hero-content">
+            <p className="kk-hero-label">NATIONWIDE / 47 PREFECTURES</p>
+            <h1 className="kk-hero-title">全国の軽貨物ドライバー求人を、<br /><span className="kk-hero-title-cyan">地図から探す。</span></h1>
+            <p className="kk-hero-desc">求職者は無料で閲覧できます。単価・日当保証・支払条件まで見比べて、気になる案件があれば運送会社へ直接連絡。仲介なし、シンプルに。</p>
+            <div className="kk-search-box kk-hero-search">
+              <input
+                type="text"
+                placeholder="キーワード（例：宅配、未経験、リース、日当保証）"
+                value={searchText}
+                onChange={e => setSearchText(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') handleSearch() }}
+                className="kk-search-input"
+                aria-label="キーワード"
+              />
+              <select
+                className="kk-search-pref"
+                value={searchPrefId}
+                onChange={e => setSearchPrefId(e.target.value)}
+                aria-label="都道府県"
+              >
+                <option value="">全国</option>
+                {regions.map(region => (
+                  <optgroup key={region.id} label={region.name}>
+                    {region.prefectures.map(pref => (
+                      <option key={pref.id} value={pref.id}>{pref.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <button className="kk-btn-search" onClick={handleSearch}>検索する</button>
+            </div>
+            {view === 'home' && (
+              <div className="kk-hero-stats">
+                <div><div className="kk-hero-stat-num">47</div><div className="kk-hero-stat-label">都道府県に対応</div></div>
+                <div><div className="kk-hero-stat-num">3階層</div><div className="kk-hero-stat-label">地方 → 都道府県 → エリア</div></div>
+                <div><div className="kk-hero-stat-num">¥0</div><div className="kk-hero-stat-label">求職者の利用料</div></div>
+                <div><div className="kk-hero-stat-num">直接</div><div className="kk-hero-stat-label">企業へ問い合わせ</div></div>
+              </div>
+            )}
           </div>
-          {view === 'home' && <p className="kk-hero-note">単価・日当保証・支払条件・車両条件を、カードの上部で比べられます</p>}
         </header>
 
         {/* ③ プレミアム広告（トップ特別広告プランの実掲載を表示。掲載が無い場合は非表示） */}
@@ -2052,8 +2209,8 @@ export default function App() {
           const premiumJob = publicListings.find(j => j.plan === 'premium')
           if (!premiumJob) return null
           return (
-            <div className="kk-premium-ad kk-paid-glow" ref={el => observeListView(el, premiumJob.id)} onClick={()=>openJobDetail(premiumJob)}>
-              <div className="kk-premium-label">トップ特別広告（全国1社限定） <span className="kk-pr">PR</span></div>
+            <div className="kk-premium-ad kk-paid-glow kk-premium-gold" ref={el => observeListView(el, premiumJob.id)} onClick={()=>openJobDetail(premiumJob)}>
+              <div className="kk-premium-label"><span className="kk-pr">PR</span> トップ特別広告（全国1社限定）</div>
               <div className="kk-premium-company">{premiumJob.companyName}</div>
               {premiumJob.jobTitle && <div className="kk-premium-jobtitle">{premiumJob.jobTitle}</div>}
               <div className="kk-premium-highlights">
@@ -2744,19 +2901,19 @@ export default function App() {
           <section id="searchResults" className="kk-listing-section">
             <button className="kk-back-btn" onClick={handleBackToSearch}>← エリア検索に戻る</button>
             <div className="kk-section-title">
-              「{submittedSearch}」の検索結果
-              <span className="kk-total-count">{applyJobFilter(searchJobs(submittedSearch)).length}件</span>
+              {submittedPrefId ? `${prefLookup[submittedPrefId]?.pref.name || ''}の` : ''}{submittedSearch.trim() ? `「${submittedSearch}」の` : ''}検索結果
+              <span className="kk-total-count">{applyJobFilter(searchJobs(submittedSearch, submittedPrefId)).length}件</span>
             </div>
             {filterBar}
             {(() => {
-              const found = searchJobs(submittedSearch)
+              const found = searchJobs(submittedSearch, submittedPrefId)
               const jobs = applyJobFilter(found)
-              if (!submittedSearch.trim()) return (
-                <div className="kk-listing-empty"><p>都道府県・エリア・キーワードを入力して検索してください。</p></div>
+              if (!submittedSearch.trim() && !submittedPrefId) return (
+                <div className="kk-listing-empty"><p>キーワードを入力するか、都道府県を選んで検索してください。</p></div>
               )
               if (found.length === 0) return (
                 <div className="kk-listing-empty">
-                  <p>「{submittedSearch}」に合う求人は見つかりませんでした。<br />エリアから探すか、キーワードを変えてお試しください。</p>
+                  <p>条件に合う求人は見つかりませんでした。<br />エリアから探すか、キーワードを変えてお試しください。</p>
                   <button className="kk-btn-post kk-btn-post-outline" onClick={handleBackToSearch}>エリアから探す</button>
                 </div>
               )
