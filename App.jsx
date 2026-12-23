@@ -34,7 +34,9 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-10：第10段階。地図を案2（実形状シルエット・地方色分け、旧SVGパスデータ活用）に置き換え、ホバーで地方ラベルが拡大＋発光。ヒーロー検索バーと軽バン画像の重なりを解消（検索バー幅縮小・背景位置調整）
 // v2026.12.22-11：第10段階微調整。ヒーロー背景の軽バンをさらに右へ寄せ、見出し・説明文・検索バー・統計行と重ならない配置に変更（背景位置を負値にして画像全体を右へずらし、左側グラデーションも調整。モバイルはバンを右半分へ）
 // v2026.12.22-12：第11段階。舩田さん指摘の2点を修正。軽バンの白さが暗い→右側の暗転をほぼ外し右下に淡い光を足して車体を明るく。求人カードの余白が多すぎる→カード内余白・要素間隔・一覧の間隔を詰めて密度を上げた
-const APP_VERSION = 'v2026.12.22-12'
+// v2026.12.23-1：第12段階。左右の空白を詰める（最大幅1180→1600px、左右余白最小限、カード3列・地図拡大）、キーワード欄を760pxに広げプレースホルダー全文表示（軽バンは右寄せ維持で重ならない）、TOP広告を企業の求人情報（単価・月収例・日当保証・支払条件・車両条件・ロイヤリティ・勤務日数・契約形態・仕事内容抜粋）で満たす2カラム広告に作り直し。機能・計測・課金ロジックは無変更
+// v2026.12.23-2：第12段階修正。地図ラベルのホバー重なり解消（関東↔中部・北陸、近畿↔中国・四国）。ラベル位置を離し、拡大率1.55→1.45、拡大時は隣と反対方向へ逃がし、対象を最前面＋縁取り太く、他ラベルは薄く（0.55→0.35）。モバイルのタップ強調も同じ挙動。機能・計測・課金ロジックは無変更
+const APP_VERSION = 'v2026.12.23-2'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
@@ -521,9 +523,17 @@ const regionColors = {
   chubu: "#5b4a7a", kinki: "#7a4040", chushikoku: "#2f6b68", kyushu: "#5f6b2f"
 }
 // 地方ラベルの表示位置（SVG座標。ホバーでこの点を中心に文字が拡大する）
+// 第12段階修正: 関東↔中部・北陸、近畿↔中国・四国は中心間隔が狭く、拡大時に文字が重なっていた。
+// 通常時の間隔を広げるよう位置を離し（関東204→212、中部・北陸170→162、近畿124→130、中国・四国84→78）、
+// ホバー時は拡大しながら隣ラベルと反対方向へ逃がす（REGION_LABEL_HOVER_SHIFT）。
 const REGION_LABEL_POS = {
-  hokkaido: [266, 54], tohoku: [224, 148], kanto: [204, 211],
-  chubu: [170, 220], kinki: [124, 240], chushikoku: [84, 250], kyushu: [42, 300]
+  hokkaido: [266, 54], tohoku: [224, 148], kanto: [212, 208],
+  chubu: [162, 216], kinki: [130, 242], chushikoku: [78, 252], kyushu: [42, 300]
+}
+// ホバー拡大時の逃がし量（SVG座標。隣の地方ラベルから離れる向き）
+const REGION_LABEL_HOVER_SHIFT = {
+  hokkaido: [0, 0], tohoku: [0, 0], kanto: [5, 2],
+  chubu: [-9, -5], kinki: [5, 2], chushikoku: [-8, 2], kyushu: [2, 0]
 }
 
 
@@ -875,13 +885,80 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-japanmap-pref.is-dim { opacity: .32; }
 .kk-japanmap-pref.is-selected { stroke: #7dd3fc; stroke-width: 1.8; filter: brightness(1.5); }
 .kk-japanmap-oki-box { fill: rgba(255,255,255,.015); stroke: rgba(148,163,184,.45); stroke-width: .8; stroke-dasharray: 4 3; }
-.kk-region-label { pointer-events: none; transition: transform .28s cubic-bezier(.2,.8,.3,1.2); }
+.kk-region-label { pointer-events: none; transition: transform .28s cubic-bezier(.2,.8,.3,1.2), opacity .28s ease; }
 .kk-region-label-name { font-size: 11.5px; font-weight: 800; fill: #eef6ff; text-anchor: middle; paint-order: stroke; stroke: rgba(2,6,16,.75); stroke-width: 3px; stroke-linejoin: round; }
 .kk-region-label-count { font-size: 8.5px; font-weight: 700; fill: #a5e3ff; text-anchor: middle; paint-order: stroke; stroke: rgba(2,6,16,.75); stroke-width: 2.5px; stroke-linejoin: round; }
-.kk-region-label.is-hover .kk-region-label-name { fill: #ffffff; }
+/* ホバー中は暗い縁取りを太くして、隣ラベルと近づいても対象の文字が読めるようにする */
+.kk-region-label.is-hover .kk-region-label-name { fill: #ffffff; stroke-width: 5px; }
+.kk-region-label.is-hover .kk-region-label-count { stroke-width: 4px; }
 .kk-japanmap-caption { margin-top: 10px; font-size: 11px; letter-spacing: 1px; color: #71869f; text-align: center; }
 @media (max-width: 600px) {
   .kk-japanmap-wrap { padding: 14px 8px 10px; border-radius: 16px; }
+}
+
+/* ===== 第12段階: 左右の空白を詰める・キーワード欄拡大・TOP広告を情報で満たす ===== */
+/* ① 最大幅 1180px → 1600px。左右パディングは最小限にして画面ギリギリまで使う */
+.kk-app { max-width: 1600px; width: 100%; }
+.kk-nav { padding: 16px 24px; }
+.kk-hero { padding: 64px 32px 44px; }
+.kk-hero-compact { padding: 40px 32px 34px; }
+.kk-hero-content { max-width: 920px; }
+.kk-hero-desc { max-width: 680px; }
+.kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 28px 20px; }
+.kk-premium-ad { margin: 18px 20px 4px; }
+.kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { margin: 24px 20px; }
+.kk-region-list, .kk-pref-panel { max-width: none; }
+.kk-japanmap-wrap { max-width: 1040px; }
+.kk-japanmap { max-width: 680px; }
+@media (min-width: 1100px) {
+  .kk-job-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* ② キーワード欄: 580px → 760px。プレースホルダー24文字（約348px）＋全国セレクタ＋検索ボタンが全文入る幅。
+   軽バンは背景位置 -42% / 110% の右寄せを維持（車体左端は画面幅の約72%地点、検索バー右端は約55%地点で重ならない） */
+.kk-hero-search { max-width: 760px; }
+.kk-hero-search .kk-search-input { font-size: 14.5px; }
+
+/* ③ TOP広告: 左に会社・求人タイトル・エリア・タグ・仕事内容抜粋、右に条件グリッド。余白を情報で満たす */
+.kk-premium-ad { padding: 22px 26px 20px; }
+.kk-premium-layout { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; gap: 28px; align-items: stretch; }
+.kk-premium-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kk-premium-label { margin-bottom: 0; }
+.kk-premium-company { font-size: 30px; margin-bottom: 0; overflow-wrap: anywhere; }
+.kk-premium-jobtitle { font-size: 17px; margin-bottom: 0; overflow-wrap: anywhere; }
+.kk-premium-area { font-size: 13px; color: #fde68a; font-weight: 700; letter-spacing: 1px; overflow-wrap: anywhere; }
+.kk-premium-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.kk-premium-tag { font-size: 11.5px; border: 1px solid rgba(251,191,36,.35); border-radius: 20px; padding: 3px 11px; color: #fde9c0; background: rgba(251,191,36,.06); }
+.kk-premium-excerpt { font-size: 13px; line-height: 1.85; color: #d8cfae; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.kk-premium-cta { margin-top: auto; padding-top: 6px; font-size: 13.5px; font-weight: 800; color: #fbbf24; letter-spacing: 1px; }
+.kk-premium-side { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.kk-premium-cells { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0; border-top: 1px solid rgba(251,191,36,.28); border-bottom: 1px solid rgba(251,191,36,.28); }
+.kk-premium-cell { padding: 12px 14px 12px 0; min-width: 0; }
+.kk-premium-cell-label { font-size: 10.5px; letter-spacing: 1.5px; color: #b8a678; margin-bottom: 4px; }
+.kk-premium-cell-value { font-size: 16px; font-weight: 800; color: #fff7e0; overflow-wrap: anywhere; line-height: 1.45; }
+.kk-premium-cell-main .kk-premium-cell-value { font-size: 23px; color: #fde68a; text-shadow: 0 0 16px rgba(251,191,36,.35); }
+@media (max-width: 1100px) {
+  .kk-premium-cells { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+@media (max-width: 900px) {
+  .kk-hero { padding: 48px 24px 38px; }
+  .kk-hero-compact { padding: 34px 24px 30px; }
+  .kk-hero-search { max-width: 640px; }
+  .kk-premium-layout { grid-template-columns: 1fr; gap: 16px; }
+  .kk-premium-cells { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  .kk-nav { padding: 12px 16px; }
+  .kk-hero { padding: 38px 20px 32px; }
+  .kk-hero-compact { padding: 28px 20px 26px; }
+  .kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 28px 14px; }
+  .kk-premium-ad { margin: 18px 14px 4px; padding: 18px 16px 16px; }
+  .kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { margin: 14px; }
+  .kk-premium-company { font-size: 22px; }
+  .kk-premium-jobtitle { font-size: 15px; }
+  .kk-premium-cells { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .kk-premium-cell { padding: 9px 10px 9px 0; }
+  .kk-premium-cell-value { font-size: 14px; }
+  .kk-premium-cell-main .kk-premium-cell-value { font-size: 19px; }
 }
 `
 
@@ -2164,17 +2241,62 @@ export default function App() {
         {(() => {
           const premiumJob = publicListings.find(j => j.plan === 'premium')
           if (!premiumJob) return null
+          // TOP広告は企業の求人情報で枠を満たす（データにある項目だけ表示。無い項目は出さない）
+          const workDaysText = (premiumJob.workDays || []).map(id => WORK_DAYS_OPTIONS.find(o => o.id === id)?.label).filter(Boolean).join('・')
+          const paymentTermsText = (premiumJob.paymentTermsList || [])
+            .map(id => id === 'other' ? (premiumJob.paymentTermsOther || '') : PAYMENT_TERMS_OPTIONS.find(o => o.id === id)?.label)
+            .filter(Boolean).join('・')
+          const jobTypeText = (premiumJob.jobTypes || [])
+            .map(id => id === 'other' ? (premiumJob.jobTypeOther || 'その他') : JOB_TYPE_OPTIONS.find(o => o.id === id)?.label)
+            .filter(Boolean).join('・')
+          const vehicleText = [VEHICLE_CONDITION_LABELS[premiumJob.vehicleCondition], premiumJob.vehicleConditionDetail].filter(Boolean).join('　')
+          const premiumCells = [
+            { label: '単価・報酬', value: formatMoneyText(premiumJob.payRate), main: true },
+            { label: '月収例', value: formatMoneyText(premiumJob.monthlyIncomeExample), main: true },
+            { label: '日当保証', value: formatMoneyText(premiumJob.dailyGuarantee), main: true },
+            { label: '支払条件', value: paymentTermsText },
+            { label: '車両条件', value: vehicleText },
+            { label: 'ロイヤリティ', value: premiumJob.hasRoyalty === 'yes' ? 'あり' : premiumJob.hasRoyalty === 'no' ? 'なし' : '' },
+            { label: '勤務日数', value: workDaysText },
+            { label: '契約形態', value: jobTypeText },
+          ].filter(c => c.value)
+          const premiumTags = [
+            ...(premiumJob.jobTypes || []).map(id => id === 'other' ? (premiumJob.jobTypeOther || 'その他') : JOB_TYPE_OPTIONS.find(o => o.id === id)?.label),
+            VEHICLE_TAG_LABELS[premiumJob.vehicleCondition],
+            premiumJob.hasRoyalty === 'no' ? 'ロイヤリティなし' : '',
+            premiumJob.dailyGuarantee ? '日当保証あり' : '',
+            premiumJob.invoiceRequired === 'not_required' ? 'インボイス必要なし' : premiumJob.invoiceRequired === 'required' ? 'インボイス必要' : '',
+          ].filter(Boolean)
+          const premiumExcerpt = premiumJob.jobDescription || premiumJob.businessDescription || premiumJob.benefits || ''
           return (
             <div className="kk-premium-ad kk-paid-glow kk-premium-gold" ref={el => observeListView(el, premiumJob.id)} onClick={()=>openJobDetail(premiumJob)}>
-              <div className="kk-premium-label"><span className="kk-pr">PR</span> トップ特別広告（全国1社限定）</div>
-              <div className="kk-premium-company">{premiumJob.companyName}</div>
-              {premiumJob.jobTitle && <div className="kk-premium-jobtitle">{premiumJob.jobTitle}</div>}
-              <div className="kk-premium-highlights">
-                <span className="kk-premium-chip">{formatListingArea(premiumJob) || getAreaLabel(premiumJob)}</span>
-                {premiumJob.payRate && <span className="kk-premium-chip kk-premium-chip-pay">{formatMoneyText(premiumJob.payRate)}</span>}
-                {premiumJob.dailyGuarantee && <span className="kk-premium-chip">日当保証 {formatMoneyText(premiumJob.dailyGuarantee)}</span>}
+              <div className="kk-premium-layout">
+                <div className="kk-premium-main">
+                  <div className="kk-premium-label"><span className="kk-pr">PR</span> トップ特別広告（全国1社限定）</div>
+                  <div className="kk-premium-company">{premiumJob.companyName}</div>
+                  {premiumJob.jobTitle && <div className="kk-premium-jobtitle">{premiumJob.jobTitle}</div>}
+                  <div className="kk-premium-area">{formatListingArea(premiumJob) || getAreaLabel(premiumJob)}{premiumJob.workLocation ? `　／　勤務地: ${premiumJob.workLocation}` : ''}</div>
+                  {premiumTags.length > 0 && (
+                    <div className="kk-premium-tags">
+                      {premiumTags.map(t => <span key={t} className="kk-premium-tag">{t}</span>)}
+                    </div>
+                  )}
+                  {premiumExcerpt && <p className="kk-premium-excerpt">{premiumExcerpt}</p>}
+                  <div className="kk-premium-cta">詳しく見る →</div>
+                </div>
+                {premiumCells.length > 0 && (
+                  <div className="kk-premium-side">
+                    <div className="kk-premium-cells">
+                      {premiumCells.map(c => (
+                        <div key={c.label} className={`kk-premium-cell ${c.main ? 'kk-premium-cell-main' : ''}`}>
+                          <div className="kk-premium-cell-label">{c.label}</div>
+                          <div className="kk-premium-cell-value">{c.value}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="kk-premium-desc">詳しく見る</div>
             </div>
           )
         })()}
@@ -2228,8 +2350,10 @@ export default function App() {
                   </path>
                 )
               })}
-              {regions.map(region => {
+              {/* ホバー中のラベルを最後に描画して最前面にする（SVGは描画順＝重なり順） */}
+              {[...regions].sort((a, b) => (a.id === hoverRegion ? 1 : 0) - (b.id === hoverRegion ? 1 : 0)).map(region => {
                 const [lx, ly] = REGION_LABEL_POS[region.id]
+                const [shiftX, shiftY] = REGION_LABEL_HOVER_SHIFT[region.id]
                 const isHover = hoverRegion === region.id
                 const count = publicListings.filter(j => listingInRegion(j, region.id)).length
                 return (
@@ -2237,11 +2361,12 @@ export default function App() {
                     key={region.id}
                     className={`kk-region-label ${isHover ? 'is-hover' : ''}`}
                     style={{
-                      transform: isHover ? 'scale(1.55)' : 'scale(1)',
+                      // 拡大率は1.55→1.45に下げ、隣ラベルと反対方向へ逃がしながら拡大する
+                      transform: isHover ? `translate(${shiftX}px, ${shiftY}px) scale(1.45)` : 'scale(1)',
                       transformOrigin: `${lx}px ${ly}px`,
                       transformBox: 'view-box',
                       filter: isHover ? 'drop-shadow(0 0 6px rgba(56,189,248,.9))' : 'none',
-                      opacity: hoverRegion && !isHover ? 0.55 : 1,
+                      opacity: hoverRegion && !isHover ? 0.35 : 1,
                     }}
                   >
                     <text className="kk-region-label-name" x={lx} y={ly}>{region.name}</text>
