@@ -36,7 +36,8 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-12：第11段階。舩田さん指摘の2点を修正。軽バンの白さが暗い→右側の暗転をほぼ外し右下に淡い光を足して車体を明るく。求人カードの余白が多すぎる→カード内余白・要素間隔・一覧の間隔を詰めて密度を上げた
 // v2026.12.23-1：第12段階。左右の空白を詰める（最大幅1180→1600px、左右余白最小限、カード3列・地図拡大）、キーワード欄を760pxに広げプレースホルダー全文表示（軽バンは右寄せ維持で重ならない）、TOP広告を企業の求人情報（単価・月収例・日当保証・支払条件・車両条件・ロイヤリティ・勤務日数・契約形態・仕事内容抜粋）で満たす2カラム広告に作り直し。機能・計測・課金ロジックは無変更
 // v2026.12.23-2：第12段階修正。地図ラベルのホバー重なり解消（関東↔中部・北陸、近畿↔中国・四国）。ラベル位置を離し、拡大率1.55→1.45、拡大時は隣と反対方向へ逃がし、対象を最前面＋縁取り太く、他ラベルは薄く（0.55→0.35）。モバイルのタップ強調も同じ挙動。機能・計測・課金ロジックは無変更
-const APP_VERSION = 'v2026.12.23-2'
+// v2026.12.23-3：求人詳細の電話ボタンの表示を「電話で問い合わせる」のみに変更し、電話番号の文字列表示を削除（競合サイトの情報収集防止。tel:リンクとphone_click計測は維持。管理画面の電話番号表示はそのまま）
+const APP_VERSION = 'v2026.12.23-3'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
@@ -2566,7 +2567,7 @@ export default function App() {
             <div className="kk-form-section-title">応募について</div>
             <p className="kk-detail-text">この求人にご興味のある方は、以下より企業へ直接お問い合わせください。</p>
             <div className="kk-jobdetail-contact">
-              {selectedJob.phone && <a className="kk-btn-post" href={`tel:${selectedJob.phone}`} onClick={() => trackEvent(selectedJob.id, 'phone_click')}>電話で問い合わせる（{selectedJob.phone}）</a>}
+              {selectedJob.phone && <a className="kk-btn-post" href={`tel:${selectedJob.phone}`} onClick={() => trackEvent(selectedJob.id, 'phone_click')}>電話で問い合わせる</a>}
               {selectedJob.email && <a className="kk-btn-post kk-btn-post-outline" href={`mailto:${selectedJob.email}?subject=${encodeURIComponent('【軽貨物求人.com】'+(selectedJob.jobTitle||'求人')+'について')}`} onClick={() => trackEvent(selectedJob.id, 'mail_click')}>メールで問い合わせる</a>}
             </div>
           </section>
