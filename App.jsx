@@ -33,7 +33,8 @@ const RECAPTCHA_SITE_KEY = '6LdDvogtAAAAAFgC9kCAAa52nEwkS-UD73KOhKJe'
 // v2026.12.22-9：第9段階。ヒーロー画像を1600px・品質78に再圧縮し、hero-image.js にbase64データURIとして埋め込み（スナップショットpushがバイナリ不可のため）。public/hero.webp とpreloadを撤去
 // v2026.12.22-10：第10段階。地図を案2（実形状シルエット・地方色分け、旧SVGパスデータ活用）に置き換え、ホバーで地方ラベルが拡大＋発光。ヒーロー検索バーと軽バン画像の重なりを解消（検索バー幅縮小・背景位置調整）
 // v2026.12.22-11：第10段階微調整。ヒーロー背景の軽バンをさらに右へ寄せ、見出し・説明文・検索バー・統計行と重ならない配置に変更（背景位置を負値にして画像全体を右へずらし、左側グラデーションも調整。モバイルはバンを右半分へ）
-const APP_VERSION = 'v2026.12.22-11'
+// v2026.12.22-12：第11段階。舩田さん指摘の2点を修正。軽バンの白さが暗い→右側の暗転をほぼ外し右下に淡い光を足して車体を明るく。求人カードの余白が多すぎる→カード内余白・要素間隔・一覧の間隔を詰めて密度を上げた
+const APP_VERSION = 'v2026.12.22-12'
 
 // ===== 申込時に同意した文言のバージョン（D-014。文言を変えたら日付を更新する） =====
 const TERMS_VERSION = '2026-11-19-1'   // 利用規約・プライバシーポリシーへの同意
@@ -763,11 +764,11 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-region-list { max-width: 940px; margin: 0 auto 12px; gap: 8px; }
 .kk-region-item { border-radius: 999px; padding: 9px 16px; background: rgba(255,255,255,.025); }
 .kk-pref-panel { max-width: 940px; margin: 10px auto 0; border-radius: 18px; padding: 18px; }
-.kk-job-grid { gap: 16px; }
-.kk-jc { border-radius: 20px; padding: 22px; gap: 12px; background: linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,.015)); backdrop-filter: blur(8px); }
+.kk-job-grid { gap: 10px; }
+.kk-jc { border-radius: 16px; padding: 14px 16px; gap: 7px; background: linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,.015)); backdrop-filter: blur(8px); }
 .kk-jc-title { font-size: 17px; letter-spacing: .5px; }
 .kk-jc-area { color: #8fb8cc; letter-spacing: 1px; }
-.kk-jc-cells { gap: 0; border-top: 1px solid rgba(125,211,252,.14); border-bottom: 1px solid rgba(125,211,252,.14); padding: 10px 0; }
+.kk-jc-cells { gap: 0; border-top: 1px solid rgba(125,211,252,.14); border-bottom: 1px solid rgba(125,211,252,.14); padding: 6px 0; }
 .kk-jc-cell { background: none; border: none; border-radius: 0; padding: 4px 10px 4px 0; }
 .kk-jc-cell-label { letter-spacing: 1px; }
 .kk-jc-cell-main .kk-jc-cell-value { font-size: 17px; color: #a5e3ff; text-shadow: 0 0 12px rgba(56,189,248,.35); }
@@ -785,7 +786,7 @@ button.kk-chip { font-family: inherit; color: inherit; }
   .kk-hero .kk-site-sub { letter-spacing: 1px; }
   .kk-premium-ad { margin: 20px 14px 4px; padding: 20px 14px 16px; }
   .kk-area-section, .kk-jobs-section, .kk-listing-section, .kk-postform-section { padding: 30px 14px; }
-            .kk-jc { padding: 18px; }
+            .kk-jc { padding: 13px 14px; }
   .kk-jobdetail-section, .kk-terms-section, .kk-about-section, .kk-price-section { margin: 14px; padding: 22px 16px; }
 }
 
@@ -804,8 +805,9 @@ button.kk-chip { font-family: inherit; color: inherit; }
 
 .kk-hero { text-align: left; padding: 64px 56px 44px; overflow: hidden; isolation: isolate; border-bottom: 1px solid rgba(125,211,252,.12);
   background:
-    linear-gradient(90deg, rgba(2,6,16,.94) 0%, rgba(2,6,16,.84) 40%, rgba(2,6,16,.34) 64%, rgba(2,6,16,.08) 100%),
-    linear-gradient(180deg, rgba(2,6,16,.38) 0%, rgba(2,6,16,0) 42%, rgba(2,10,22,.58) 100%),
+    radial-gradient(ellipse 46% 62% at 82% 68%, rgba(191,219,254,.20) 0%, rgba(191,219,254,0) 70%),
+    linear-gradient(90deg, rgba(2,6,16,.94) 0%, rgba(2,6,16,.82) 38%, rgba(2,6,16,.16) 62%, rgba(2,6,16,0) 82%),
+    linear-gradient(180deg, rgba(2,6,16,.34) 0%, rgba(2,6,16,0) 42%, rgba(2,10,22,.30) 100%),
     url("${HERO_IMAGE}") -42% 58% / 110% auto no-repeat #020610; }
 .kk-hero::after { display: none; }
 .kk-hero-compact { padding: 40px 56px 34px;
@@ -839,7 +841,7 @@ button.kk-chip { font-family: inherit; color: inherit; }
 .kk-premium-gold .kk-premium-desc { color: #fbbf24; }
 
 @media (max-width: 900px) {
-  .kk-hero { padding: 48px 28px 38px; background-position: 0 0, 0 0, -18% 60%; background-size: auto, auto, 124% auto; }
+  .kk-hero { padding: 48px 28px 38px; background-position: 0 0, 0 0, 0 0, -18% 60%; background-size: auto, auto, auto, 124% auto; }
   .kk-hero-compact { padding: 34px 28px 30px; }
   .kk-hero-stats { gap: 34px; }
 }
@@ -851,8 +853,9 @@ button.kk-chip { font-family: inherit; color: inherit; }
   .kk-btn-post { padding: 9px 14px; font-size: 12.5px; }
   .kk-hero { padding: 38px 20px 32px;
     background:
-      linear-gradient(90deg, rgba(2,6,16,.95) 0%, rgba(2,6,16,.88) 55%, rgba(2,6,16,.52) 100%),
-      linear-gradient(180deg, rgba(2,6,16,.50) 0%, rgba(2,6,16,.18) 45%, rgba(2,10,22,.72) 100%),
+      radial-gradient(ellipse 70% 52% at 84% 72%, rgba(191,219,254,.18) 0%, rgba(191,219,254,0) 70%),
+      linear-gradient(90deg, rgba(2,6,16,.95) 0%, rgba(2,6,16,.86) 52%, rgba(2,6,16,.30) 100%),
+      linear-gradient(180deg, rgba(2,6,16,.46) 0%, rgba(2,6,16,.10) 45%, rgba(2,10,22,.48) 100%),
       url("${HERO_IMAGE}") 60% 62% / cover no-repeat #020610; }
   .kk-hero-compact { padding: 28px 20px 26px; }
   .kk-hero-label { font-size: 10px; letter-spacing: 3.5px; margin-bottom: 16px; }
